@@ -1,0 +1,301 @@
+import express from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(__dirname, 'public');
+const DATA_FILE = path.join(__dirname, 'data.json');
+
+const app = express();
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  maxHttpBufferSize: 1e6,
+  pingInterval: 20000,
+  pingTimeout: 60000,
+});
+
+app.use(express.static(PUBLIC, {
+  setHeaders(res, file) {
+    if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+  },
+}));
+app.get('/healthz', (_req, res) => res.send('ok'));
+
+/* ================= состояние ================= */
+
+const registry = new Map();      // ник -> { friends: Set<ник>, socketId: string|null }
+const pendingCalls = new Map();  // callId -> { from, to, timer }
+const rooms = new Map();         // callId -> Set<socketId>
+
+const MAX_NICK = 20;
+const cleanNick = (s) => String(s ?? '').trim().replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, MAX_NICK);
+
+function getUser(nick) {
+  let u = registry.get(nick);
+  if (!u) { u = { friends: new Set(), socketId: null }; registry.set(nick, u); }
+  return u;
+}
+
+// друзья переживают перезапуск сервера
+(function load() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    for (const [nick, v] of Object.entries(raw)) {
+      const u = getUser(cleanNick(nick));
+      for (const f of v.friends || []) u.friends.add(cleanNick(f));
+    }
+    console.log(`  профилей в базе: ${registry.size}`);
+  } catch {
+    console.log('  база пустая — первый запуск');
+  }
+})();
+
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const out = {};
+    for (const [nick, u] of registry) if (u.friends.size) out[nick] = { friends: [...u.friends] };
+    fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
+  }, 300);
+}
+
+const isOnline = (nick) => !!registry.get(nick)?.socketId;
+
+function friendList(nick) {
+  const u = registry.get(nick);
+  if (!u) return [];
+  return [...u.friends]
+    .sort((a, b) => a.localeCompare(b, 'ru'))
+    .map((name) => ({ name, online: isOnline(name) }));
+}
+
+function notifyFriends(nick, online) {
+  const u = registry.get(nick);
+  if (!u) return;
+  for (const f of u.friends) {
+    const fu = registry.get(f);
+    if (fu?.socketId) io.to(fu.socketId).emit('friend-presence', { name: nick, online });
+  }
+}
+
+function cancelCallsOf(nick, exceptId) {
+  for (const [id, c] of pendingCalls) {
+    if (exceptId && id === exceptId) continue;
+    if (c.from !== nick && c.to !== nick) continue;
+    clearTimeout(c.timer);
+    pendingCalls.delete(id);
+    const other = c.from === nick ? c.to : c.from;
+    const os = registry.get(other)?.socketId;
+    if (os) io.to(os).emit('call-cancelled', { callId: id });
+  }
+}
+
+/* ================= сокеты ================= */
+
+io.on('connection', (socket) => {
+  function leaveRoom() {
+    const room = socket.data.room;
+    if (!room) return;
+    socket.data.room = null;
+    socket.leave(room);
+    const peers = rooms.get(room);
+    if (!peers) return;
+    peers.delete(socket.id);
+    socket.to(room).emit('call-ended', { reason: 'peer-left' });
+    if (peers.size === 0) rooms.delete(room);
+  }
+
+  function detach() {
+    const nick = socket.data.nickname;
+    leaveRoom();
+    if (!nick) return;
+    socket.data.nickname = null;
+    cancelCallsOf(nick);
+    const u = registry.get(nick);
+    if (u && u.socketId === socket.id) {
+      u.socketId = null;
+      notifyFriends(nick, false);
+    }
+  }
+
+  /* --- вход --- */
+
+  socket.on('register', (raw) => {
+    const nick = cleanNick(raw);
+    if (!nick) return socket.emit('register-error', 'Ник: буквы, цифры, _ и -, до 20 символов');
+
+    if (socket.data.nickname === nick) {
+      socket.emit('registered', { nickname: nick, friends: friendList(nick) });
+      return;
+    }
+
+    detach();
+
+    // тот же ник в другом окне — старое окно отключаем
+    const user = getUser(nick);
+    if (user.socketId && user.socketId !== socket.id) {
+      const old = io.sockets.sockets.get(user.socketId);
+      if (old) {
+        old.emit('kicked');
+        old.data.nickname = null;
+        old.disconnect(true);
+      }
+    }
+
+    user.socketId = socket.id;
+    socket.data.nickname = nick;
+
+    socket.emit('registered', { nickname: nick, friends: friendList(nick) });
+    notifyFriends(nick, true);
+  });
+
+  /* --- друзья --- */
+
+  socket.on('add-friend', (raw) => {
+    const me = socket.data.nickname;
+    if (!me) return;
+    const friend = cleanNick(raw);
+    if (!friend) return socket.emit('toast', 'Введи ник друга');
+    if (friend === me) return socket.emit('toast', 'Это твой собственный ник');
+
+    getUser(me).friends.add(friend);
+    getUser(friend).friends.add(me);   // сразу взаимно — подтверждение не нужно
+    save();
+
+    socket.emit('friends', friendList(me));
+    const fs2 = registry.get(friend)?.socketId;
+    if (fs2) {
+      io.to(fs2).emit('friends', friendList(friend));
+      io.to(fs2).emit('toast', `${me} добавил тебя в друзья`);
+    }
+    socket.emit('toast', isOnline(friend)
+      ? `${friend} в сети — можно звонить`
+      : `${friend} добавлен (пока не в сети)`);
+  });
+
+  socket.on('remove-friend', (raw) => {
+    const me = socket.data.nickname;
+    if (!me) return;
+    const friend = cleanNick(raw);
+    getUser(me).friends.delete(friend);
+    if (registry.get(friend)) registry.get(friend).friends.delete(me);
+    save();
+
+    socket.emit('friends', friendList(me));
+    const fs2 = registry.get(friend)?.socketId;
+    if (fs2) io.to(fs2).emit('friends', friendList(friend));
+  });
+
+  /* --- звонок --- */
+
+  socket.on('call', (raw) => {
+    const me = socket.data.nickname;
+    if (!me) return;
+    if (socket.data.room) return socket.emit('toast', 'Ты уже в звонке');
+
+    const to = cleanNick(raw);
+    const targetId = registry.get(to)?.socketId;
+    if (!targetId) return socket.emit('toast', `${to} не в сети`);
+    if (to === me) return;
+
+    cancelCallsOf(me);   // прошлые попытки гасим
+
+    const callId = Math.random().toString(36).slice(2, 10);
+    const timer = setTimeout(() => {
+      pendingCalls.delete(callId);
+      socket.emit('call-failed', { reason: 'no-answer', to });
+      io.to(targetId).emit('call-cancelled', { callId });
+    }, 45000);
+
+    pendingCalls.set(callId, { from: me, to, timer });
+    socket.emit('calling', { callId, to });
+    io.to(targetId).emit('incoming-call', { callId, from: me });
+  });
+
+  socket.on('call-accept', (payload) => {
+    const me = socket.data.nickname;
+    const callId = String(payload?.callId || '');
+    const c = pendingCalls.get(callId);
+    if (!c || c.to !== me || socket.data.room) return;
+
+    clearTimeout(c.timer);
+    pendingCalls.delete(callId);
+
+    const callerId = registry.get(c.from)?.socketId;
+    const caller = callerId ? io.sockets.sockets.get(callerId) : null;
+    if (!caller) return socket.emit('toast', `${c.from} уже не в сети`);
+
+    rooms.set(callId, new Set([caller.id, socket.id]));
+    caller.join(callId);
+    socket.join(callId);
+    caller.data.room = callId;
+    socket.data.room = callId;
+
+    // инициатор делает offer, второй — отвечает (perfect negotiation)
+    caller.emit('call-started', { roomId: callId, peer: me, initiator: true });
+    socket.emit('call-started', { roomId: callId, peer: c.from, initiator: false });
+  });
+
+  socket.on('call-decline', (payload) => {
+    const callId = String(payload?.callId || '');
+    const c = pendingCalls.get(callId);
+    if (!c) return;
+    clearTimeout(c.timer);
+    pendingCalls.delete(callId);
+    const callerId = registry.get(c.from)?.socketId;
+    if (callerId) io.to(callerId).emit('call-declined', { by: c.to });
+  });
+
+  socket.on('call-cancel', () => {
+    const me = socket.data.nickname;
+    if (me) cancelCallsOf(me);
+  });
+
+  socket.on('hangup', () => leaveRoom());
+
+  /* --- медиа-сигнализация: только внутри комнаты --- */
+
+  socket.on('signal', (payload) => {
+    const room = socket.data.room;
+    if (!room || !payload?.data) return;
+    socket.to(room).emit('signal', { from: socket.id, data: payload.data });
+  });
+
+  socket.on('disconnect', detach);
+});
+
+/* ================= запуск ================= */
+
+const BASE_PORT = Number(process.env.PORT) || 3000;
+const STRICT = process.env.STRICT === '1';
+const MAX_TRIES = 20;
+
+function listen(port, attempt = 0) {
+  const onError = (err) => {
+    if (err.code === 'EADDRINUSE' && !STRICT && attempt < MAX_TRIES) {
+      console.warn(`  порт ${port} занят, пробую ${port + 1}…`);
+      setTimeout(() => listen(port + 1, attempt + 1), 50);
+      return;
+    }
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n  Порт ${port} занят. Поменяй PORT в start.bat или закрой приложение.\n`);
+    } else {
+      console.error('  Не удалось запустить сервер:', err.message);
+    }
+    process.exit(1);
+  };
+
+  server.once('error', onError);
+  server.listen(port, () => {
+    server.off('error', onError);
+    console.log(`\n  Звонок:  http://localhost:${port}`);
+    console.log(`  Наружу:  npx cloudflared tunnel --url http://localhost:${port}\n`);
+  });
+}
+
+listen(BASE_PORT);
