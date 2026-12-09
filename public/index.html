@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Экран · звонок с другом</title>
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+      if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> экран · звонок</div>
+    <div class="who">
+      <span id="me-name">—</span>
+      <div id="status" class="status">не подключено</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <video id="remote" autoplay playsinline muted></video>
+      <audio id="remote-audio" autoplay></audio>
+      <div id="placeholder" class="placeholder">
+        <p id="placeholder-text">Добавь друга и нажми «Позвонить».</p>
+      </div>
+      <video id="local" class="local" autoplay playsinline muted hidden></video>
+      <div id="stats" class="stats"></div>
+    </section>
+
+    <aside class="panel">
+      <div class="block">
+        <div id="call-state" class="call-state">не в звонке</div>
+        <div class="row">
+          <button id="share-btn" class="primary wide" disabled>Показать экран</button>
+        </div>
+        <div class="row">
+          <button id="mic-btn" class="toggle wide" disabled>Микрофон выкл</button>
+          <button id="hangup-btn" class="danger" disabled>Завершить</button>
+        </div>
+        <label class="check"><input id="sys-audio" type="checkbox" checked /> звук с экрана (игра, музыка)</label>
+        <label class="check"><input id="motion" type="checkbox" /> приоритет плавности (игры, видео)</label>
+        <div class="row">
+          <button id="mute-btn" class="ghost" title="Заглушить">🔊</button>
+          <input id="volume" type="range" min="0" max="100" value="100" />
+        </div>
+        <p class="hint">Alt + Shift + S — показать/остановить экран.</p>
+      </div>
+
+      <div class="block">
+        <label>Друзья</label>
+        <ul id="friends" class="friends"><li class="empty">Пока никого — добавь друга по нику.</li></ul>
+        <form id="add-form" class="row">
+          <input id="add-input" placeholder="ник друга" autocomplete="off" spellcheck="false" maxlength="20" />
+          <button class="ghost" type="submit">Добавить</button>
+        </form>
+      </div>
+
+      <div class="block">
+        <label>Мой ник</label>
+        <div class="row">
+          <input id="me-input" readonly />
+          <button id="change-nick" class="ghost" type="button">Сменить</button>
+        </div>
+        <p class="hint">Друг добавляет этот ник у себя — и вы видите друг друга в списке.</p>
+      </div>
+    </aside>
+  </main>
+
+  <div id="overlay" class="overlay">
+    <form id="login-form" class="card">
+      <h1>Как тебя зовут?</h1>
+      <p class="hint">Ник — твой адрес для друзей. Буквы, цифры, «_» и «-», до 20 символов.</p>
+      <input id="nick-input" placeholder="например, petya" autocomplete="off" spellcheck="false" maxlength="20" required />
+      <button class="primary" type="submit">Войти</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </div>
+
+  <div id="incoming" class="overlay" hidden>
+    <div class="card">
+      <h1 id="incoming-title">Звонит друг</h1>
+      <p class="hint">Нажми «Ответить», чтобы подключиться.</p>
+      <div class="row">
+        <button id="accept-btn" class="primary wide" type="button">Ответить</button>
+        <button id="decline-btn" class="wide" type="button">Отклонить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
