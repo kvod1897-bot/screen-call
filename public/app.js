@@ -2008,6 +2008,11 @@ appBackgroundUpload?.addEventListener('change', async () => {
     toast('Фон приложения загружен. Нажми «Сохранить».');
   } catch (error) { appBackgroundUpload.value = ''; toast(error.message || 'Не удалось загрузить фон приложения.'); }
 });
+$('app-background-remove')?.addEventListener('click', () => {
+  selectedAppBackground = '';
+  if (appBackgroundUpload) appBackgroundUpload.value = '';
+  toast('Картинка фона будет убрана после сохранения.');
+});
 frameChoices?.addEventListener('click', event => {
   const button = event.target.closest('[data-frame]'); if (!button) return;
   frameChoices.querySelectorAll('[data-frame]').forEach(item => item.classList.toggle('selected', item === button));
