@@ -1753,7 +1753,7 @@ socket.on('connect_error', (error) => {
   const blocked = String(error.message).includes('Аккаунт заблокирован');
   const message = error.message === 'Сначала подтверди почту'
     ? 'Сначала подтверди почту по ссылке из письма.'
-    : (blocked ? error.message : 'Не удалось подключиться к аккаунту. Проверь настройки Firebase и попробуй снова.');
+    : (blocked ? error.message : (error.message === 'Сессия недействительна' ? 'Сессия устарела. Выйди из аккаунта и войди снова.' : 'Не удалось подключиться к серверу аккаунта. Проверь интернет и попробуй ещё раз. (' + String(error.message || 'ошибка соединения') + ')'));
   showAuthError(message);
   if (blocked) showModerationNotice('ban', 'Аккаунт заблокирован', message);
 });
@@ -1851,6 +1851,9 @@ $('login-form').addEventListener('submit', async (e) => {
       'auth/wrong-password': 'Неверная почта или пароль.',
       'auth/too-many-requests': 'Слишком много попыток. Попробуй позже.',
       'auth/network-request-failed': 'Нет соединения с Firebase. Проверь интернет.',
+      'auth/internal-error': 'Firebase вернул внутреннюю ошибку. Закрой приложение полностью, открой снова и повтори вход. Если ошибка останется, проверь настройки Firebase.',
+      'auth/operation-not-allowed': 'В Firebase не включён вход по электронной почте и паролю.',
+      'auth/invalid-api-key': 'Неверный Firebase API key в настройках приложения.',
     };
     showAuthError(messages[error.code] || error.message || 'Не удалось выполнить вход.');
   }
@@ -1877,7 +1880,7 @@ authConfirmed.addEventListener('click', async () => {
       return showAuthError('Введи ник для друзей и нажми «Войти».');
     }
     me = savedNick;
-    socket.auth = (callback) => user.getIdToken(true).then((token) => callback({ token })).catch(() => callback({}));
+    socket.auth = (callback) => user.getIdToken().then((token) => callback({ token })).catch(() => callback({}));
     if (!socket.connected) socket.connect();
     setStatus('подключаемся…', 'wait');
   } catch (error) {
