@@ -1473,7 +1473,7 @@ $('add-form').addEventListener('submit', (e) => {
 });
 
 $('change-nick').addEventListener('click', () => {
-  if (!confirm('Сменить ник? Друзьям придётся добавить тебя заново.')) {
+  if (!confirm('Выйти из аккаунта Screen Call?')) {
     return;
   }
 
