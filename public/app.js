@@ -61,6 +61,20 @@ const groupMicBtn = $('group-mic-btn');
 const dmHomeBtn = $('dm-home');
 const workspaceMe = $('workspace-me');
 const groupAudioBox = $('group-audio');
+const profileSettings = $('profile-settings');
+const profileSettingsForm = $('profile-settings-form');
+const profileSettingsOpen = $('profile-settings-open');
+const profileSettingsClose = $('profile-settings-close');
+const profileSettingsCancel = $('profile-settings-cancel');
+const avatarChoices = $('avatar-choices');
+const frameChoices = $('avatar-frame-choices');
+const profileBackground = $('profile-background');
+const chatBubbleStyle = $('chat-bubble-style');
+const myAvatarEl = $('my-avatar');
+const profilePreview = $('profile-preview');
+const profilePreviewAvatar = $('profile-preview-avatar');
+let myProfile = { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark' };
+const profileCache = new Map();
 
 /* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
 const actionDialog = $('action-dialog');
@@ -345,6 +359,25 @@ function closeWorkspace() {
   document.querySelector('.layout').hidden = false;
 }
 
+function applyProfileAppearance() {
+  document.body.dataset.bubbles = myProfile.bubbles;
+  if (myAvatarEl) { myAvatarEl.textContent = myProfile.avatar; myAvatarEl.className = `avatar-badge frame-${myProfile.frame}`; }
+  if (profilePreviewAvatar) { profilePreviewAvatar.textContent = myProfile.avatar; profilePreviewAvatar.className = `avatar-badge frame-${myProfile.frame}`; }
+  if (profilePreview) profilePreview.className = `profile-preview profile-bg-${myProfile.background}`;
+}
+
+function openProfileSettings() {
+  if (!profileSettings) return;
+  profileBackground.value = myProfile.background;
+  chatBubbleStyle.value = myProfile.bubbles;
+  avatarChoices.querySelectorAll('[data-avatar]').forEach(button => button.classList.toggle('selected', button.dataset.avatar === myProfile.avatar));
+  frameChoices.querySelectorAll('[data-frame]').forEach(button => button.classList.toggle('selected', button.dataset.frame === myProfile.frame));
+  applyProfileAppearance();
+  profileSettings.hidden = false;
+}
+
+function closeProfileSettings() { if (profileSettings) profileSettings.hidden = true; }
+
 function renderWorkspaceMessages() {
   workspaceMessages.replaceChildren();
   if (!workspaceMessagesData.length) {
@@ -355,11 +388,13 @@ function renderWorkspaceMessages() {
     return;
   }
   for (const message of workspaceMessagesData) {
-    const item = document.createElement('div');
-    item.className = 'workspace-message' + (message.from === me ? ' mine' : '');
+    const profile = message.from === me ? myProfile : (profileCache.get(message.from) || { avatar: '🙂', frame: 'none' });
+    const row = document.createElement('div'); row.className = 'message-row' + (message.from === me ? ' mine' : '');
+    const avatar = document.createElement('span'); avatar.className = `avatar-badge message-avatar frame-${profile.frame || 'none'}`; avatar.textContent = profile.avatar || '🙂';
+    const item = document.createElement('div'); item.className = 'workspace-message';
     const body = document.createElement('span'); body.textContent = message.text;
     const meta = document.createElement('small'); meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
-    item.append(body, meta); workspaceMessages.append(item);
+    item.append(body, meta); row.append(avatar, item); workspaceMessages.append(row);
   }
   workspaceMessages.scrollTop = workspaceMessages.scrollHeight;
 }
@@ -1335,6 +1370,8 @@ socket.on('chat-history', ({ peer, messages }) => {
   if(workspaceMode==='dm'&&activeFriend===peer){workspaceMessagesData=messages;renderWorkspaceMessages();}
 });
 socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
+socket.on('friend-profile-updated', ({ nickname, profile }) => { if (!nickname || !profile) return; profileCache.set(nickname, profile); if (workspaceMode === 'dm' && activeFriend === nickname) renderWorkspaceMessages(); });
+socket.on('profile-updated', profile => { if (!profile) return; myProfile = profile; profileCache.set(me, profile); applyProfileAppearance(); renderWorkspaceMessages(); toast('Оформление профиля сохранено'); });
 socket.on('group-created', ({group}) => { if(group){groups=[...groups.filter(g=>g.id!==group.id),group];openGroup(group.id);} });
 socket.on('group-chat-history', ({groupId,channelId,messages}) => {
   if(workspaceMode!=='group'||activeGroupId!==groupId||activeChannelId!==channelId)return;
@@ -1514,7 +1551,7 @@ function refresh() {
   renderWorkspaceNav();
 }
 
-socket.on('registered', ({ nickname, friends: list, callRestored }) => {
+socket.on('registered', ({ nickname, friends: list, profile, callRestored }) => {
   if (call.active && !callRestored) {
     localEnd('Не удалось восстановить звонок');
   }
@@ -1527,6 +1564,11 @@ socket.on('registered', ({ nickname, friends: list, callRestored }) => {
   meInput.value = me;
 
   friends = list;
+  profileCache.clear();
+  for (const friend of friends) if (friend.profile) profileCache.set(friend.name, friend.profile);
+  myProfile = profile || myProfile;
+  profileCache.set(me, myProfile);
+  applyProfileAppearance();
   workspaceMe.textContent = me;
   socket.emit('groups-list');
 
@@ -1549,6 +1591,7 @@ socket.on('register-error', (msg) => {
 
 socket.on('friends', (list) => {
   friends = list;
+  for (const friend of friends) if (friend.profile) profileCache.set(friend.name, friend.profile);
   refresh();
   renderWorkspaceNav();
 });
@@ -1852,6 +1895,14 @@ chatCloseBtn.addEventListener('click', () => {
 chatNotificationsBtn?.addEventListener('click', enableNotifications);
 notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
+profileSettingsOpen?.addEventListener('click', openProfileSettings);
+profileSettingsClose?.addEventListener('click', closeProfileSettings);
+profileSettingsCancel?.addEventListener('click', closeProfileSettings);
+profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
+avatarChoices?.addEventListener('click', event => { const button = event.target.closest('[data-avatar]'); if (!button) return; avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.toggle('selected', item === button)); profilePreviewAvatar.textContent = button.dataset.avatar; });
+frameChoices?.addEventListener('click', event => { const button = event.target.closest('[data-frame]'); if (!button) return; frameChoices.querySelectorAll('[data-frame]').forEach(item => item.classList.toggle('selected', item === button)); profilePreviewAvatar.className = `avatar-badge frame-${button.dataset.frame}`; });
+profileBackground?.addEventListener('change', () => { profilePreview.className = `profile-preview profile-bg-${profileBackground.value}`; });
+profileSettingsForm?.addEventListener('submit', event => { event.preventDefault(); const selectedAvatar = avatarChoices.querySelector('[data-avatar].selected'); const selectedFrame = frameChoices.querySelector('[data-frame].selected'); myProfile = { avatar: selectedAvatar?.dataset.avatar || '🙂', background: profileBackground.value, frame: selectedFrame?.dataset.frame || 'none', bubbles: chatBubbleStyle.value }; applyProfileAppearance(); profileCache.set(me, myProfile); socket.emit('profile-update', myProfile); closeProfileSettings(); });
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 workspaceClose.addEventListener('click',closeWorkspace);
 workspaceX.addEventListener('click',closeWorkspace);
