@@ -20,6 +20,7 @@
     <div class="who">
       <span id="me-name">—</span>
       <div id="status" class="status">не подключено</div>
+      <button id="open-chat-workspace" class="primary mini" type="button">Чаты</button>
     </div>
   </header>
 
@@ -85,6 +86,31 @@
         <p class="hint">Друг добавляет этот ник у себя — и вы видите друг друга в списке.</p>
       </div>
     </aside>
+  </main>
+
+
+  <main id="chat-workspace" class="chat-workspace" hidden>
+    <aside class="server-rail">
+      <button id="workspace-close" class="rail-button close-button" type="button" title="Вернуться к демке">×</button>
+      <button id="dm-home" class="rail-button active" type="button" title="Личные сообщения">✉</button>
+      <div class="rail-divider"></div>
+      <div id="server-list" class="server-list"></div>
+      <button id="create-group" class="rail-button add-server" type="button" title="Создать группу">＋</button>
+    </aside>
+    <aside class="channel-sidebar">
+      <div class="channel-top"><strong id="workspace-title">Сообщения</strong><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
+      <div id="channel-list" class="channel-list"></div>
+      <div class="channel-bottom"><span id="workspace-me">—</span><button id="create-channel" class="mini ghost" type="button" hidden>＋ Канал</button></div>
+    </aside>
+    <section class="workspace-main">
+      <header class="workspace-header">
+        <div><strong id="workspace-channel-title">Личные сообщения</strong><small id="workspace-subtitle">Выбери друга или группу</small></div>
+        <div class="workspace-actions"><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button><button id="workspace-x" class="ghost close-x" type="button" title="Вернуться к демке">×</button></div>
+      </header>
+      <div id="workspace-messages" class="workspace-messages"><div class="workspace-welcome">Выбери друга или канал слева.</div></div>
+      <form id="workspace-chat-form" class="workspace-chat-form"><input id="workspace-chat-input" placeholder="Написать сообщение..." maxlength="2000" autocomplete="off" disabled /><button class="primary" type="submit" disabled>Отправить</button></form>
+      <div id="group-audio" class="group-audio" aria-hidden="true"></div>
+    </section>
   </main>
 
   <div id="overlay" class="overlay">
