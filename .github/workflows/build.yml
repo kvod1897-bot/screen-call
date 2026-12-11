@@ -58,19 +58,21 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
-      - name: Add Android media permissions
+      - name: Configure Android microphone and camera access
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text(encoding="utf-8")
+
           permissions = [
               '    <uses-permission android:name="android.permission.INTERNET" />',
               '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
               '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
               '    <uses-permission android:name="android.permission.CAMERA" />',
           ]
+
           for permission in permissions:
               name = permission.split('android:name="', 1)[1].split('"', 1)[0]
               if name not in content:
@@ -79,8 +81,34 @@ jobs:
                       permission + '\n    <application',
                       1
                   )
+
           manifest.write_text(content, encoding="utf-8")
-          print("Android microphone, audio-routing and camera permissions added.")
+
+          activity = Path(
+              "android/app/src/main/java/com/screencall/app/MainActivity.java"
+          )
+          activity.parent.mkdir(parents=True, exist_ok=True)
+          activity.write_text("""package com.screencall.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.BridgeWebChromeClient;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().setWebChromeClient(
+                          new BridgeWebChromeClient(getBridge())
+                      );
+                  }
+              }
+          }
+          """, encoding="utf-8")
+
+          print("Android runtime media permissions and WebView permission handler configured.")
           PY
 
       - name: Sync Android project
