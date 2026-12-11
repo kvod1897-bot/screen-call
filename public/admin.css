@@ -2,3 +2,11 @@
 .report-card{display:grid;gap:11px;padding:14px;background:#0d1420;border:1px solid var(--line);border-radius:12px}.report-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.report-title strong{overflow-wrap:anywhere}.moderation-user{grid-template-columns:minmax(120px,1fr) minmax(0,2fr) auto}.danger-button{border-color:#713b46;color:#ff9aa2;background:#28171d}.danger-button:hover{border-color:var(--red)}
 
 .report-chat{border:1px solid var(--line);border-radius:10px;padding:10px;background:#0a111c}.report-chat summary{cursor:pointer;color:#a9c5ff;font-size:13px}.chat-excerpt-line{padding:7px 0;border-top:1px solid #222e40;font-size:12px;color:#c5d0e2;overflow-wrap:anywhere}.report-chat summary+ .chat-excerpt-line{margin-top:8px}
+
+
+.chat-transcript{margin-top:14px;padding:14px;border:1px solid var(--border,#303744);border-radius:12px;background:var(--panel,#111820);max-height:520px;overflow:auto}
+.chat-transcript h3{margin:0 0 12px;font-size:16px}
+.chat-transcript .chat-excerpt-line{padding:10px 0;border-bottom:1px solid var(--border,#303744);overflow-wrap:anywhere}
+.chat-transcript .chat-excerpt-line:last-child{border-bottom:0}
+.chat-transcript .chat-excerpt-line p{margin:6px 0 0;white-space:pre-wrap}
+#reports-list>.report-card>.button{margin:10px 0}
