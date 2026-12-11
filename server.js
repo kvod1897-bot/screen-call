@@ -59,20 +59,21 @@ app.get('/admin', (_req, res) => {
 
 
 function requireAdmin(req, res, next) {
-  const expected = process.env.ADMIN_DASHBOARD_PASSWORD || '';
-  if (!expected) return res.status(503).json({ error: 'Панель не настроена: добавь ADMIN_DASHBOARD_PASSWORD в Render Environment.' });
   const header = String(req.headers.authorization || '');
   const match = header.match(/^Basic\s+(.+)$/i);
-  if (!match) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Нужен пароль администратора.' });
+  if (!match) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Нужен логин и пароль.' });
   let decoded = '';
   try { decoded = Buffer.from(match[1], 'base64').toString('utf8'); } catch {}
   const split = decoded.indexOf(':');
   const username = split >= 0 ? decoded.slice(0, split) : '';
   const password = split >= 0 ? decoded.slice(split + 1) : '';
-  const a = Buffer.from(password);
-  const b = Buffer.from(expected);
+  const role = username === 'admin' ? 'admin' : username === 'junior' ? 'junior' : '';
+  const expected = role === 'admin' ? (process.env.ADMIN_DASHBOARD_PASSWORD || '') : role === 'junior' ? (process.env.JUNIOR_ADMIN_PASSWORD || '') : '';
+  if (!expected) return res.status(503).json({ error: role === 'junior' ? 'Младший администратор не настроен: добавь JUNIOR_ADMIN_PASSWORD в Render Environment.' : 'Панель не настроена: проверь пароли в Render Environment.' });
+  const a = Buffer.from(password), b = Buffer.from(expected);
   const validPassword = a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (username !== 'admin' || !validPassword) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Неверный пароль.' });
+  if (!role || !validPassword) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Неверный логин или пароль.' });
+  req.adminRole = role;
   next();
 }
 
@@ -92,6 +93,7 @@ app.get('/admin/api/overview', requireAdmin, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     generatedAt: Date.now(),
+    role: _req.adminRole,
     users,
     stats: {
       totalUsers: users.length,
@@ -147,7 +149,7 @@ app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
 
 app.get('/admin/api/reports', requireAdmin, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ reports: [...reports.values()].sort((a, b) => b.createdAt - a.createdAt) });
+  res.json({ reports: [...reports.values()].sort((a, b) => b.createdAt - a.createdAt), role: _req.adminRole });
 });
 
 app.post('/admin/api/moderation', requireAdmin, (req, res) => {
@@ -157,12 +159,14 @@ app.post('/admin/api/moderation', requireAdmin, (req, res) => {
   const hours = Number(req.body?.hours);
   const reportId = String(req.body?.reportId || '').trim();
   if (!uid || uid.length > 128) return res.status(400).json({ error: 'Некорректный UID.' });
-  if (!['ban', 'mute', 'unban', 'unmute', 'dismiss', 'confirm-report'].includes(action)) return res.status(400).json({ error: 'Неизвестное действие.' });
+  if (!['ban', 'mute', 'unban', 'unmute', 'dismiss', 'confirm-report', 'review-report'].includes(action)) return res.status(400).json({ error: 'Неизвестное действие.' });
+  if (req.adminRole === 'junior' && !['dismiss', 'review-report'].includes(action)) return res.status(403).json({ error: 'Младший администратор может только рассмотреть жалобу и передать её главному администратору.' });
   if (['ban', 'mute'].includes(action) && (!Number.isFinite(hours) || hours < 0 || hours > 8760)) return res.status(400).json({ error: 'Срок должен быть от 0 до 8760 часов.' });
 
   if (action === 'confirm-report') {
     const report = reports.get(reportId);
-    if (!report || report.status !== 'pending' || report.targetUid !== uid) return res.status(409).json({ error: 'Эта жалоба уже рассмотрена или не найдена.' });
+    if (req.adminRole !== 'admin') return res.status(403).json({ error: 'Только главный администратор может подтверждать нарушение и выдавать наказание.' });
+    if (!report || !['pending','needs_admin'].includes(report.status) || report.targetUid !== uid) return res.status(409).json({ error: 'Эта жалоба уже рассмотрена или не найдена.' });
     const current = moderation.get(uid) || {};
     current.strikes = Math.max(0, Number(current.strikes) || 0) + 1;
     const strike = current.strikes;
@@ -202,7 +206,11 @@ app.post('/admin/api/moderation', requireAdmin, (req, res) => {
     }
   } else if (action === 'dismiss') {
     const report = reports.get(reportId);
-    if (report && report.targetUid === uid && report.status === 'pending') report.status = 'dismissed';
+    if (report && report.targetUid === uid && ['pending','needs_admin'].includes(report.status)) { report.status = 'dismissed'; report.reviewedBy = req.adminRole; report.reviewedAt = Date.now(); }
+  } else if (action === 'review-report') {
+    const report = reports.get(reportId);
+    if (!report || report.targetUid !== uid || report.status !== 'pending') return res.status(409).json({ error: 'Жалоба уже рассмотрена или не найдена.' });
+    report.status = 'needs_admin'; report.reviewedBy = 'junior'; report.reviewedAt = Date.now();
   }
   save();
   res.json({ ok: true, moderation: moderation.get(uid) || null });
@@ -617,7 +625,9 @@ io.on('connection', (socket) => {
     const target = registry.get(targetNickname);
     if (!target?.ownerUid) return socket.emit('toast', 'Не удалось найти аккаунт этого пользователя.');
     const id = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-    reports.set(id, { id, reporterUid, reporterNickname, targetUid: target.ownerUid, targetNickname, reason, details, status: 'pending', createdAt: Date.now() });
+    const related = conversations.get(chatKey(reporterNickname, targetNickname)) || [];
+    const chatExcerpt = related.slice(-12).map(m => ({ from: m.from, text: String(m.text || '').slice(0, 1000), at: m.at }));
+    reports.set(id, { id, reporterUid, reporterNickname, targetUid: target.ownerUid, targetNickname, reason, details, chatExcerpt, status: 'pending', createdAt: Date.now() });
     save(); socket.emit('report-submitted');
   });
 
