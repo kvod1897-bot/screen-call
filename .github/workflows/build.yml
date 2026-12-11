@@ -1,4 +1,3 @@
-
 name: Build Screen Call Apps
 
 on:
@@ -58,6 +57,31 @@ jobs:
 
       - name: Create Android project
         run: npx cap add android
+
+      - name: Add Android media permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+          ]
+          for permission in permissions:
+              name = permission.split('android:name="', 1)[1].split('"', 1)[0]
+              if name not in content:
+                  content = content.replace(
+                      '<application',
+                      permission + '\\n    <application',
+                      1
+                  )
+          manifest.write_text(content, encoding="utf-8")
+          print("Android microphone, audio-routing and camera permissions added.")
+          PY
 
       - name: Sync Android project
         run: npx cap sync android
