@@ -1570,12 +1570,38 @@ socket.on('friend-presence', ({ name, online }) => {
 });
 
 socket.on('toast', toast);
-socket.on('moderation-warning', ({ message }) => toast(message || 'Тебе вынесено предупреждение за жалобу.'));
+
+function showModerationNotice(kind, title, message) {
+  document.getElementById('moderation-notice')?.remove();
+  const panel = document.createElement('section');
+  panel.id = 'moderation-notice';
+  panel.className = 'moderation-notice ' + (kind === 'ban' ? 'moderation-ban' : 'moderation-warning');
+  panel.setAttribute('role', 'alertdialog');
+  panel.setAttribute('aria-live', 'assertive');
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  const body = document.createElement('p');
+  body.textContent = message;
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'primary';
+  close.textContent = 'Понятно';
+  close.addEventListener('click', () => panel.remove());
+  panel.append(heading, body, close);
+  document.body.append(panel);
+  close.focus();
+}
+
+socket.on('moderation-warning', ({ message, strikes }) => {
+  showModerationNotice('warning', strikes === 2 ? 'Последнее предупреждение' : 'Предупреждение', message || 'Тебе вынесено предупреждение за жалобу.');
+});
 socket.on('report-submitted', () => toast('Жалоба отправлена модератору.'));
 socket.on('moderation-kick', ({ reason, until }) => {
+  const message = 'Аккаунт заблокирован' + (until ? ' до ' + new Date(until).toLocaleString('ru-RU') : ' навсегда') + '. Причина: ' + (reason || 'нарушение правил');
   localEnd();overlay.hidden = false;
-  loginError.textContent = 'Аккаунт заблокирован' + (until ? ' до ' + new Date(until).toLocaleString('ru-RU') : ' навсегда') + '. Причина: ' + (reason || 'нарушение правил');
+  loginError.textContent = message;
   loginError.hidden = false;setStatus('доступ ограничен', 'bad');
+  showModerationNotice('ban', 'Аккаунт заблокирован', message);
 });
 
 socket.on('kicked', () => {
@@ -1603,11 +1629,12 @@ socket.on('connect_error', (error) => {
   console.warn('Socket authentication failed:', error.message);
   setStatus('не удалось войти', 'bad');
   overlay.hidden = false;
-  showAuthError(
-    error.message === 'Сначала подтверди почту'
-      ? 'Сначала подтверди почту по ссылке из письма.'
-      : (String(error.message).includes('Аккаунт заблокирован') ? error.message : 'Не удалось подключиться к аккаунту. Проверь настройки Firebase и попробуй снова.')
-  );
+  const blocked = String(error.message).includes('Аккаунт заблокирован');
+  const message = error.message === 'Сначала подтверди почту'
+    ? 'Сначала подтверди почту по ссылке из письма.'
+    : (blocked ? error.message : 'Не удалось подключиться к аккаунту. Проверь настройки Firebase и попробуй снова.');
+  showAuthError(message);
+  if (blocked) showModerationNotice('ban', 'Аккаунт заблокирован', message);
 });
 
 socket.on('connect', () => {
