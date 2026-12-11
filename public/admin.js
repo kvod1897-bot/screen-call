@@ -238,7 +238,7 @@ function login(){
   reportsFirstLoad=true;knownReportIds=new Set();
   refresh();
   refreshTimer=setInterval(refresh,15000);
-  // Новые жалобы появляются автоматически, пока панель открыта.
+  // Статистика, пользователи и сборки обновляются каждые 15 секунд без перезагрузки страницы.
   reportsRefreshTimer=setInterval(loadReportsOnly,3000);
 }
 function logout(){
@@ -248,6 +248,12 @@ function logout(){
   $('dashboard').hidden=true;$('login').hidden=false;$('logout').hidden=true;
   $('password').value='';$('username').value='';$('connection').textContent='Не подключено';$('connection').className='pill muted';
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('dashboard').hidden) refresh();
+});
+window.addEventListener('focus', () => {
+  if (!$('dashboard').hidden) refresh();
+});
 $('login-form').addEventListener('submit',async e=>{
   e.preventDefault();username=$('username').value.trim().toLowerCase();password=$('password').value;$('login-error').textContent='';
   try{await api('/admin/api/overview');login();}
