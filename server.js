@@ -81,6 +81,12 @@ app.get('/ice-config', (_req, res) => {
 const registry = new Map();
 const pendingCalls = new Map();
 const rooms = new Map();
+const conversations = new Map();
+const MAX_MESSAGES_PER_CHAT = 150;
+
+function chatKey(a, b) {
+  return [a, b].sort((x, y) => x.localeCompare(y)).join('::');
+}
 
 const MAX_NICK = 20;
 
@@ -107,10 +113,20 @@ function getUser(nick) {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
 
     for (const [nick, v] of Object.entries(raw)) {
-      const u = getUser(cleanNick(nick));
+      if (nick === '_messages') continue;
+      const clean = cleanNick(nick);
+      if (!clean) continue;
+      const u = getUser(clean);
 
       for (const f of v.friends || []) {
-        u.friends.add(cleanNick(f));
+        const friend = cleanNick(f);
+        if (friend) u.friends.add(friend);
+      }
+    }
+
+    for (const [key, list] of Object.entries(raw._messages || {})) {
+      if (Array.isArray(list)) {
+        conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
       }
     }
 
@@ -134,6 +150,7 @@ function save() {
       }
     }
 
+    out._messages = Object.fromEntries(conversations);
     fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
   }, 300);
 }
@@ -348,6 +365,59 @@ io.on('connection', (socket) => {
 
     if (fs2) {
       io.to(fs2).emit('friends', friendList(friend));
+    }
+  });
+
+  /* --- личный чат --- */
+
+  socket.on('chat-history', (raw) => {
+    const me = socket.data.nickname;
+    const peer = cleanNick(raw);
+    if (!me || !peer || peer === me) return;
+
+    const mine = registry.get(me)?.friends;
+    const theirs = registry.get(peer)?.friends;
+    if (!mine?.has(peer) || !theirs?.has(me)) {
+      return socket.emit('toast', 'Чат доступен только друзьям');
+    }
+
+    socket.emit('chat-history', {
+      peer,
+      messages: conversations.get(chatKey(me, peer)) || [],
+    });
+  });
+
+  socket.on('chat-send', (payload) => {
+    const me = socket.data.nickname;
+    const to = cleanNick(payload?.to);
+    const body = String(payload?.text ?? '').trim().slice(0, 2000);
+    if (!me || !to || to === me || !body) return;
+
+    const mine = registry.get(me)?.friends;
+    const theirs = registry.get(to)?.friends;
+    if (!mine?.has(to) || !theirs?.has(me)) {
+      return socket.emit('toast', 'Сообщения можно отправлять только друзьям');
+    }
+
+    const key = chatKey(me, to);
+    const list = conversations.get(key) || [];
+    const message = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      from: me,
+      to,
+      text: body,
+      at: Date.now(),
+    };
+
+    list.push(message);
+    conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
+    save();
+
+    socket.emit('chat-message', message);
+
+    const targetId = registry.get(to)?.socketId;
+    if (targetId) {
+      io.to(targetId).emit('chat-message', message);
     }
   });
 
