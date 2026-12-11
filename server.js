@@ -4,6 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { initializeApp, cert, getApps } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 
@@ -11,8 +13,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
 const DATA_FILE = path.join(__dirname, 'data.json');
 
+const moderation = new Map();
+const reports = new Map();
+let firebaseAdminAuth = null;
+try {
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (serviceAccountJson) {
+    const serviceAccount = JSON.parse(serviceAccountJson);
+    const firebaseApp = getApps().length ? getApps()[0] : initializeApp({ credential: cert(serviceAccount) });
+    firebaseAdminAuth = getAuth(firebaseApp);
+    console.log('  Firebase Admin подключён');
+  } else {
+    console.warn('  FIREBASE_SERVICE_ACCOUNT_JSON не задан — список Firebase-аккаунтов недоступен');
+  }
+} catch (error) {
+  console.error('  Firebase Admin не настроен:', error.message);
+}
+
 const app = express();
 const server = http.createServer(app);
+app.use(express.json({ limit: '32kb' }));
 
 const io = new Server(server, {
   maxHttpBufferSize: 1e6,
@@ -109,6 +129,51 @@ app.get('/admin/api/build-status', requireAdmin, async (_req, res) => {
   }
 });
 
+app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
+  try {
+    if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён. Добавь FIREBASE_SERVICE_ACCOUNT_JSON в Render Environment.' });
+    const users = [];
+    let pageToken;
+    do {
+      const page = await firebaseAdminAuth.listUsers(1000, pageToken);
+      for (const user of page.users) users.push({ uid: user.uid, email: user.email || '', emailVerified: !!user.emailVerified, disabled: !!user.disabled, createdAt: user.metadata.creationTime || null, lastSignInAt: user.metadata.lastSignInTime || null });
+      pageToken = page.pageToken;
+    } while (pageToken && users.length < 20000);
+    const nickByUid = new Map([...registry.entries()].filter(([, u]) => u.ownerUid).map(([nickname, u]) => [u.ownerUid, nickname]));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ users: users.map(user => ({ ...user, nickname: nickByUid.get(user.uid) || '' })), truncated: !!pageToken });
+  } catch (error) { res.status(502).json({ error: 'Не удалось получить аккаунты Firebase: ' + error.message }); }
+});
+
+app.get('/admin/api/reports', requireAdmin, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ reports: [...reports.values()].sort((a, b) => b.createdAt - a.createdAt) });
+});
+
+app.post('/admin/api/moderation', requireAdmin, (req, res) => {
+  const uid = String(req.body?.uid || '').trim();
+  const action = String(req.body?.action || '').trim();
+  const reason = String(req.body?.reason || '').trim().slice(0, 500);
+  const hours = Number(req.body?.hours);
+  const reportId = String(req.body?.reportId || '').trim();
+  if (!uid || uid.length > 128) return res.status(400).json({ error: 'Некорректный UID.' });
+  if (!['ban', 'mute', 'unban', 'unmute', 'dismiss'].includes(action)) return res.status(400).json({ error: 'Неизвестное действие.' });
+  if (['ban', 'mute'].includes(action) && (!Number.isFinite(hours) || hours < 0 || hours > 8760)) return res.status(400).json({ error: 'Срок должен быть от 0 до 8760 часов.' });
+  if (action === 'ban' || action === 'mute') {
+    const current = moderation.get(uid) || {};
+    current[action] = { reason: reason || (action === 'ban' ? 'Нарушение правил' : 'Нарушение правил чата'), until: hours === 0 ? null : Date.now() + hours * 3600000, by: 'admin', createdAt: Date.now() };
+    moderation.set(uid, current);
+    if (action === 'ban') for (const sock of io.sockets.sockets.values()) if (sock.data.firebaseUid === uid) { sock.emit('moderation-kick', { reason: current.ban.reason, until: current.ban.until }); sock.disconnect(true); }
+  } else if (action === 'unban' || action === 'unmute') {
+    const current = moderation.get(uid);
+    if (current) { delete current[action === 'unban' ? 'ban' : 'mute']; if (!current.ban && !current.mute) moderation.delete(uid); }
+  }
+  if (reportId && reports.has(reportId) && action === 'dismiss') reports.get(reportId).status = 'reviewed';
+  if (reportId && reports.has(reportId) && ['ban', 'mute'].includes(action)) reports.get(reportId).status = 'actioned';
+  save();
+  res.json({ ok: true, moderation: moderation.get(uid) || null });
+});
+
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 // Firebase ID-token validation. The API key is public; keep it in Render env for easy setup.
@@ -137,7 +202,9 @@ io.use(async (socket, next) => {
     if (!account?.localId || account.emailVerified !== true) {
       return next(new Error('Сначала подтверди почту'));
     }
-
+    const ban = moderation.get(account.localId)?.ban;
+    if (ban && (!ban.until || ban.until > Date.now())) return next(new Error('Аккаунт заблокирован' + (ban.until ? ' до ' + new Date(ban.until).toLocaleString('ru-RU') : ' навсегда') + '. Причина: ' + ban.reason));
+    if (ban?.until && ban.until <= Date.now()) { delete moderation.get(account.localId).ban; if (!moderation.get(account.localId).mute) moderation.delete(account.localId); }
     socket.data.firebaseUid = account.localId;
     next();
   } catch (error) {
@@ -207,6 +274,14 @@ const disconnectedSessions = new Map();
 const RECONNECT_GRACE_MS = 30000;
 const MAX_MESSAGES_PER_CHAT = 150;
 
+function rejectIfMuted(socket) {
+  const mute = moderation.get(socket.data.firebaseUid)?.mute;
+  if (!mute) return false;
+  if (mute.until && mute.until <= Date.now()) { delete moderation.get(socket.data.firebaseUid).mute; if (!moderation.get(socket.data.firebaseUid).ban) moderation.delete(socket.data.firebaseUid); return false; }
+  socket.emit('toast', 'У тебя мут чата' + (mute.until ? ' до ' + new Date(mute.until).toLocaleString('ru-RU') : ' навсегда') + '. Причина: ' + mute.reason);
+  return true;
+}
+
 function chatKey(a, b) {
   return [a, b].sort((x, y) => x.localeCompare(y)).join('::');
 }
@@ -236,7 +311,7 @@ function getUser(nick) {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
 
     for (const [nick, v] of Object.entries(raw)) {
-      if (nick === '_messages') continue;
+      if (['_messages', '_groups', '_reports', '_moderation'].includes(nick)) continue;
       const clean = cleanNick(nick);
       if (!clean) continue;
       const u = getUser(clean);
@@ -248,6 +323,8 @@ function getUser(nick) {
       }
     }
 
+    for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
+    for (const [uid, value] of Object.entries(raw._moderation || {})) if (value && typeof value === 'object') moderation.set(uid, value);
     for (const [key, list] of Object.entries(raw._messages || {})) {
       if (Array.isArray(list)) conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
     }
@@ -277,6 +354,8 @@ function save() {
 
     out._messages = Object.fromEntries(conversations);
     out._groups = Object.fromEntries(groups);
+    out._reports = Object.fromEntries(reports);
+    out._moderation = Object.fromEntries(moderation);
     fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
   }, 300);
 }
@@ -492,6 +571,20 @@ io.on('connection', (socket) => {
     notifyFriends(nick, true);
   });
 
+  socket.on('report-user', payload => {
+    const reporterNickname = socket.data.nickname;
+    const reporterUid = socket.data.firebaseUid;
+    const targetNickname = cleanNick(payload?.nickname);
+    const reason = String(payload?.reason || '').trim().slice(0, 120);
+    const details = String(payload?.details || '').trim().slice(0, 1000);
+    if (!reporterNickname || !reporterUid || !targetNickname || targetNickname === reporterNickname || !reason) return;
+    const target = registry.get(targetNickname);
+    if (!target?.ownerUid) return socket.emit('toast', 'Не удалось найти аккаунт этого пользователя.');
+    const id = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    reports.set(id, { id, reporterUid, reporterNickname, targetUid: target.ownerUid, targetNickname, reason, details, status: 'pending', createdAt: Date.now() });
+    save(); socket.emit('report-submitted');
+  });
+
   /* --- Discord-like groups and channels --- */
   function groupView(group) {
     return { id: group.id, name: group.name, owner: group.owner, members: group.members, channels: group.channels };
@@ -532,6 +625,7 @@ io.on('connection', (socket) => {
     socket.emit('group-chat-history', { groupId: group.id, channelId, messages: (group.messages[channelId] || []).slice(-MAX_MESSAGES_PER_CHAT) });
   });
   socket.on('group-chat-send', payload => {
+    if (rejectIfMuted(socket)) return;
     const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || ''), body = String(payload?.text || '').trim().slice(0, 2000);
     if (!nick || !group?.members.includes(nick) || !body || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
     const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, at: Date.now() };
@@ -647,6 +741,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('chat-send', (payload) => {
+    if (rejectIfMuted(socket)) return;
     const me = socket.data.nickname;
     const to = cleanNick(payload?.to);
     const body = String(payload?.text ?? '').trim().slice(0, 2000);
