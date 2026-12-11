@@ -6,8 +6,8 @@ let cachedUsers=[];
 let firebaseUsers=[];
 let cachedReports=[];
 function authHeader(){return 'Basic '+btoa(unescape(encodeURIComponent('admin:'+password)));}
-async function api(path){
-  const response=await fetch(path,{headers:{Authorization:authHeader()},cache:'no-store'});
+async function api(path,options={}){
+  const response=await fetch(path,{...options,headers:{Authorization:authHeader(),...(options.headers||{})},cache:'no-store'});
   if(response.status===401)throw new Error('Неверный пароль или сессия завершена.');
   const data=await response.json().catch(()=>({error:'Некорректный ответ сервера'}));
   if(!response.ok)throw new Error(data.error||('Ошибка '+response.status));
@@ -71,7 +71,10 @@ function renderFirebaseUsers(){
     const actions=document.createElement('div');actions.className='user-flags';
     const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан';ban.onclick=()=>moderate(user.uid,'ban');
     const mute=document.createElement('button');mute.className='button';mute.textContent='Мут чата';mute.onclick=()=>moderate(user.uid,'mute');
-    actions.append(ban,mute);row.append(main,details,actions);root.append(row);
+    actions.append(ban,mute);
+    if(user.moderation?.ban){const unban=document.createElement('button');unban.className='button subtle';unban.textContent='Снять бан';unban.onclick=()=>moderate(user.uid,'unban');actions.append(unban);}
+    if(user.moderation?.mute){const unmute=document.createElement('button');unmute.className='button subtle';unmute.textContent='Снять мут';unmute.onclick=()=>moderate(user.uid,'unmute');actions.append(unmute);}
+    row.append(main,details,actions);root.append(row);
   }
 }
 function renderReports(){
@@ -94,6 +97,9 @@ function renderReports(){
 }
 async function moderate(uid,action,reportId='',presetHours=null){
   const labels={ban:'Бан',mute:'Мут чата'};
+  if(action==='unban'||action==='unmute'){
+    try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action})});await loadModerationData();alert('Ограничение снято.');}catch(error){alert(error.message);}return;
+  }
   if(action==='dismiss'){
     if(!confirm('Отметить жалобу как рассмотренную?'))return;
     try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();}catch(error){alert(error.message);}return;
@@ -107,12 +113,10 @@ async function moderate(uid,action,reportId='',presetHours=null){
   catch(error){alert(error.message);}
 }
 async function loadModerationData(){
-  try{
-    const [accountData,reportData]=await Promise.all([api('/admin/api/firebase-users'),api('/admin/api/reports')]);
-    firebaseUsers=accountData.users||[];cachedReports=reportData.reports||[];
-    renderFirebaseUsers();renderReports();
-    if(accountData.truncated){const note=document.createElement('div');note.className='empty';note.textContent='Показаны первые 20 000 аккаунтов.';$('firebase-users-list').append(note);}
-  }catch(error){$('firebase-users-list').textContent=error.message;$('reports-list').textContent='Не удалось загрузить жалобы: '+error.message;}
+  try{const accountData=await api('/admin/api/firebase-users');firebaseUsers=accountData.users||[];renderFirebaseUsers();if(accountData.truncated){const note=document.createElement('div');note.className='empty';note.textContent='Показаны первые 20 000 аккаунтов.';$('firebase-users-list').append(note);}}
+  catch(error){$('firebase-users-list').textContent=error.message;}
+  try{const reportData=await api('/admin/api/reports');cachedReports=reportData.reports||[];renderReports();}
+  catch(error){$('reports-list').textContent='Не удалось загрузить жалобы: '+error.message;}
 }
 
 async function refresh(){
