@@ -36,7 +36,7 @@ function requireAdmin(req, res, next) {
   const expected = process.env.ADMIN_DASHBOARD_PASSWORD || '';
   if (!expected) return res.status(503).json({ error: 'Панель не настроена: добавь ADMIN_DASHBOARD_PASSWORD в Render Environment.' });
   const header = String(req.headers.authorization || '');
-  const match = header.match(/^Basic\\s+(.+)$/i);
+  const match = header.match(/^Basic\s+(.+)$/i);
   if (!match) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Нужен пароль администратора.' });
   let decoded = '';
   try { decoded = Buffer.from(match[1], 'base64').toString('utf8'); } catch {}
