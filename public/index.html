@@ -6,13 +6,6 @@
   <link rel="icon" href="data:," />
   <title>Экран · звонок с другом</title>
   <link rel="stylesheet" href="style.css" />
-  <script>
-    (function () {
-      if (!('serviceWorker' in navigator)) return;
-      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
-      if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
-    })();
-  </script>
 </head>
 <body>
   <header class="topbar">
