@@ -28,7 +28,13 @@ if (configured) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   auth.languageCode = 'ru';
-  await setPersistence(auth, browserLocalPersistence);
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+  } catch (error) {
+    // Не блокируем восстановление сессии, если Electron временно не смог
+    // применить local persistence. Firebase продолжит использовать доступное хранилище.
+    console.warn('Не удалось явно включить постоянную авторизацию:', error);
+  }
   onAuthStateChanged(auth, (user) => {
     currentUser = user;
     window.dispatchEvent(new CustomEvent('screen-call-auth-state', { detail: user }));
@@ -83,12 +89,34 @@ window.ScreenCallAuth = {
       if (!nativePush) throw new Error('Push-модуль не найден. Установи новую версию Android-приложения.');
       const permission = await nativePush.requestPermissions();
       if (permission.receive !== 'granted') throw new Error('Разреши уведомления Screen Call в настройках Android.');
-      await nativePush.addListener('registration', result => {
-        if (result?.value) saveToken(result.value, 'android').catch(error => console.warn(error));
+      return await new Promise(async (resolve, reject) => {
+        let settled = false;
+        let registrationListener;
+        let errorListener;
+        const finish = async (error, token) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          try { await registrationListener?.remove(); } catch {}
+          try { await errorListener?.remove(); } catch {}
+          if (error) return reject(error);
+          try {
+            await saveToken(token, 'android');
+            resolve(true);
+          } catch (saveError) { reject(saveError); }
+        };
+        const timeout = setTimeout(() => finish(new Error('Android не вернул push-токен. Перезапусти приложение и попробуй ещё раз.')), 15000);
+        try {
+          registrationListener = await nativePush.addListener('registration', result => {
+            if (result?.value) finish(null, result.value);
+            else finish(new Error('Android вернул пустой push-токен.'));
+          });
+          errorListener = await nativePush.addListener('registrationError', error => {
+            finish(new Error(error?.message || 'Не удалось зарегистрировать push-уведомления Android.'));
+          });
+          await nativePush.register();
+        } catch (error) { finish(error); }
       });
-      await nativePush.addListener('registrationError', error => console.warn('Push registration:', error));
-      await nativePush.register();
-      return true;
     }
 
     if (!('serviceWorker' in navigator) || !('Notification' in window)) {
