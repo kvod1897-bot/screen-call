@@ -363,7 +363,8 @@ function closeWorkspace() {
 
 function setAvatarElement(element, avatar, frame = 'none') {
   if (!element) return;
-  element.className = `avatar-badge frame-${frame}`;
+  const extraClass = element.classList.contains('message-avatar') ? 'message-avatar ' : '';
+  element.className = `avatar-badge ${extraClass}frame-${frame}`;
   if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
     element.textContent = '';
     element.style.backgroundImage = `url("${avatar}")`;
