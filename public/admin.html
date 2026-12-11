@@ -9,16 +9,18 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/"> <span class="logo">SC</span><span>SCREEN CALL<small>ПАНЕЛЬ АДМИНИСТРАТОРА</small></span></a>
+    <a class="brand" href="/"> <span class="logo">SC</span><span>SCREEN CALL<small>ПАНЕЛЬ МОДЕРАЦИИ</small></span></a>
     <div class="top-right"><span id="connection" class="pill muted">Не подключено</span><button id="logout" class="button subtle" hidden>Выйти</button></div>
   </header>
   <main class="wrap">
     <section id="login" class="login card">
       <div class="eyebrow">ЗАКРЫТЫЙ ДОСТУП</div>
       <h1>Панель управления</h1>
-      <p class="muted-text">Введи пароль администратора, заданный в настройках Render.</p>
+      <p class="muted-text">Введи логин и пароль, выданные главным администратором.</p>
       <form id="login-form">
-        <label for="password">Пароль администратора</label>
+        <label for="username">Логин</label>
+        <input id="username" autocomplete="username" required placeholder="admin или junior">
+        <label for="password">Пароль</label>
         <input id="password" type="password" autocomplete="current-password" required placeholder="Пароль">
         <button class="button primary" type="submit">Войти в панель</button>
         <p id="login-error" class="error" role="alert"></p>
@@ -26,28 +28,28 @@
     </section>
     <section id="dashboard" hidden>
       <div class="heading">
-        <div><div class="eyebrow">ОБЗОР ПРИЛОЖЕНИЯ</div><h1>Статус Screen Call</h1><p class="muted-text">Онлайн-статусы, списки друзей и состояние сборок.</p></div>
+        <div><div class="eyebrow">ОБЗОР ПРИЛОЖЕНИЯ</div><h1>Статус Screen Call</h1><p id="role-label" class="muted-text">Панель управления и модерации.</p></div>
         <button id="refresh" class="button">↻ Обновить</button>
       </div>
       <div class="stats-grid">
-        <article class="stat card"><span>Пользователи</span><strong id="total-users">—</strong><small>Всего профилей</small></article>
+        <article class="stat card"><span>Аккаунты</span><strong id="total-users">—</strong><small>Зарегистрированные профили</small></article>
         <article class="stat card"><span>Сейчас онлайн</span><strong id="online-users">—</strong><small>Активные подключения</small></article>
         <article class="stat card"><span>Звонки</span><strong id="active-calls">—</strong><small>Активные / ожидают ответа</small></article>
         <article class="stat card"><span>Группы</span><strong id="groups-count">—</strong><small>Созданные группы</small></article>
       </div>
-      <section class="card builds">
+      <section id="builds-section" class="card builds">
         <div class="section-title"><div><h2>Обновления приложения</h2><p class="muted-text">Последние сборки GitHub Actions для Android и Windows.</p></div><span id="build-updated" class="muted-text"></span></div>
         <div id="build-list" class="build-list"><p class="muted-text">Загрузка статуса сборок…</p></div>
       </section>
-      <section class="card users-card">
+      <section id="accounts-section" class="card users-card">
         <div class="section-title"><div><h2>Аккаунты Firebase</h2><p class="muted-text">Все зарегистрированные аккаунты, включая тех, кто ещё не входил в приложение.</p></div><input id="firebase-search" class="search" type="search" placeholder="Поиск по почте или нику"></div>
         <div id="firebase-users-list" class="users-list"><p class="muted-text">Загрузка аккаунтов…</p></div>
       </section>
       <section class="card users-card">
-        <div class="section-title"><div><h2>Жалобы пользователей</h2><p class="muted-text">Новые жалобы, причины и действия модератора.</p></div><span id="reports-count" class="pill muted">0 жалоб</span></div>
+        <div class="section-title"><div><h2>Жалобы пользователей</h2><p class="muted-text">Младший администратор проверяет материалы и передаёт спорные случаи главному администратору.</p></div><span id="reports-count" class="pill muted">0 жалоб</span></div>
         <div id="reports-list" class="users-list"><p class="muted-text">Загрузка жалоб…</p></div>
       </section>
-      <section class="card users-card">
+      <section id="users-section" class="card users-card">
         <div class="section-title"><div><h2>Пользователи и друзья</h2><p class="muted-text">Показываются ники и публичный статус подключения. Личные сообщения не отображаются.</p></div><input id="search" class="search" type="search" placeholder="Поиск по нику"></div>
         <div class="legend"><span><i class="online-dot"></i> В сети</span><span><i class="offline-dot"></i> Не в сети</span><span id="users-updated"></span></div>
         <div id="users-list" class="users-list"><p class="muted-text">Загрузка пользователей…</p></div>
