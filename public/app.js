@@ -1395,6 +1395,17 @@ function renderFriends() {
 
     callB.onclick = () => startCall(f.name);
 
+    const reportB = document.createElement('button');
+    reportB.className = 'mini ghost';
+    reportB.textContent = '⚑';
+    reportB.title = 'Пожаловаться';
+    reportB.onclick = () => {
+      const reason = prompt('Причина жалобы (например: оскорбления, спам, неподобающее поведение):');
+      if (!reason?.trim()) return;
+      const details = prompt('Дополнительные подробности (необязательно):') || '';
+      socket.emit('report-user', { nickname: f.name, reason: reason.trim(), details });
+    };
+
     const delB = document.createElement('button');
 
     delB.className = 'mini ghost';
@@ -1405,7 +1416,7 @@ function renderFriends() {
       socket.emit('remove-friend', f.name);
     };
 
-    li.append(dot, name, chatB, callB, delB);
+    li.append(dot, name, chatB, callB, reportB, delB);
 
     friendsEl.append(li);
   }
@@ -1502,6 +1513,12 @@ socket.on('friend-presence', ({ name, online }) => {
 });
 
 socket.on('toast', toast);
+socket.on('report-submitted', () => toast('Жалоба отправлена модератору.'));
+socket.on('moderation-kick', ({ reason, until }) => {
+  localEnd();overlay.hidden = false;
+  loginError.textContent = 'Аккаунт заблокирован' + (until ? ' до ' + new Date(until).toLocaleString('ru-RU') : ' навсегда') + '. Причина: ' + (reason || 'нарушение правил');
+  loginError.hidden = false;setStatus('доступ ограничен', 'bad');
+});
 
 socket.on('kicked', () => {
   localEnd();
