@@ -49,6 +49,15 @@
         <div class="section-title"><div><h2>Жалобы пользователей</h2><p class="muted-text">Младший администратор проверяет материалы и передаёт спорные случаи главному администратору.</p></div><span id="reports-count" class="pill muted">0 жалоб</span></div>
         <div id="reports-list" class="users-list"><p class="muted-text">Загрузка жалоб…</p></div>
       </section>
+      <section id="chats-section" class="card users-card" hidden>
+        <div class="section-title"><div><h2>Личные переписки</h2><p class="muted-text">Доступно главному администратору. Открытие переписки записывается в журнал действий.</p></div><button id="chats-refresh" class="button">Обновить список</button></div>
+        <div id="chats-list" class="users-list"><p class="muted-text">Загрузка переписок…</p></div>
+        <div id="chat-transcript" class="chat-transcript" hidden></div>
+      </section>
+      <section id="audit-section" class="card users-card" hidden>
+        <div class="section-title"><div><h2>Журнал просмотра переписок</h2><p class="muted-text">Последние действия администраторов с переписками.</p></div></div>
+        <div id="audit-list" class="users-list"></div>
+      </section>
       <section id="users-section" class="card users-card">
         <div class="section-title"><div><h2>Пользователи и друзья</h2><p class="muted-text">Показываются ники и публичный статус подключения. Личные сообщения не отображаются.</p></div><input id="search" class="search" type="search" placeholder="Поиск по нику"></div>
         <div class="legend"><span><i class="online-dot"></i> В сети</span><span><i class="offline-dot"></i> Не в сети</span><span id="users-updated"></span></div>
