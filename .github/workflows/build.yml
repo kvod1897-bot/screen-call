@@ -84,31 +84,7 @@ jobs:
 
           manifest.write_text(content, encoding="utf-8")
 
-          activity = Path(
-              "android/app/src/main/java/com/screencall/app/MainActivity.java"
-          )
-          activity.parent.mkdir(parents=True, exist_ok=True)
-          activity.write_text("""package com.screencall.app;
-
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-          import com.getcapacitor.BridgeWebChromeClient;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().setWebChromeClient(
-                          new BridgeWebChromeClient(getBridge())
-                      );
-                  }
-              }
-          }
-          """, encoding="utf-8")
-
-          print("Android runtime media permissions and WebView permission handler configured.")
+          print("Android media permissions added; Capacitor's built-in WebChromeClient handles WebView microphone permission prompts.")
           PY
 
       - name: Sync Android project
