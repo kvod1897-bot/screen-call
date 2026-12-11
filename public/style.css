@@ -138,3 +138,19 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .workspace-chat-form input{flex:1;min-width:0;border:1px solid #444c5c;border-radius:11px;background:#1d212b;color:#fff;padding:13px 14px;font:inherit}
 .group-audio{display:none}
 @media(max-width:700px){.chat-workspace{grid-template-columns:54px 145px minmax(0,1fr)}.server-rail{padding:9px 4px}.rail-button{width:40px;height:40px}.channel-top{padding:0 8px}.channel-bottom{padding:8px;flex-direction:column;align-items:flex-start}.workspace-header{padding:8px}.workspace-header small{display:none}.workspace-chat-form{padding:8px}}
+
+
+/* Встроенные диалоги для жалоб, групп и каналов */
+.action-dialog-card { width: min(460px, 100%); }
+.action-dialog-card input,
+.action-dialog-card textarea {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #0d131d; color: var(--text);
+  font: inherit; resize: vertical;
+}
+.action-dialog-card input:focus,
+.action-dialog-card textarea:focus { outline: 2px solid rgba(79,140,255,.35); border-color: var(--accent); }
+#action-dialog-details-wrap[hidden] { display: none; }
+.action-dialog-buttons { justify-content: flex-end; margin-top: 6px; }
+.action-dialog-buttons button { min-width: 110px; }
