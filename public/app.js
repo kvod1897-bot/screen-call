@@ -411,6 +411,7 @@ async function handleGroupVoiceSignal(from,data) {
 }
 async function joinGroupVoice(groupId,channelId) {
   try{
+    await iceConfigReady;
     if(call.active||pendingOutgoing){toast('Сначала заверши личный звонок');return;}
     if(groupVoice)leaveGroupVoice();
     await ensureMic();micOn=true;
