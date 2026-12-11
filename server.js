@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 
@@ -16,12 +17,15 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 const moderation = new Map();
 const reports = new Map();
 let firebaseAdminAuth = null;
+let firebaseAdminMessaging = null;
+const pushTokens = new Map();
 try {
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (serviceAccountJson) {
     const serviceAccount = JSON.parse(serviceAccountJson);
     const firebaseApp = getApps().length ? getApps()[0] : initializeApp({ credential: cert(serviceAccount) });
     firebaseAdminAuth = getAuth(firebaseApp);
+    firebaseAdminMessaging = getMessaging(firebaseApp);
     console.log('  Firebase Admin подключён');
   } else {
     console.warn('  FIREBASE_SERVICE_ACCOUNT_JSON не задан — список Firebase-аккаунтов недоступен');
@@ -254,6 +258,45 @@ app.post('/admin/api/moderation', requireAdmin, (req, res) => {
   res.json({ ok: true, moderation: moderation.get(uid) || null });
 });
 
+app.get('/api/push/config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ vapidKey: process.env.FCM_WEB_VAPID_KEY || '' });
+});
+
+app.post('/api/push/register', async (req, res) => {
+  try {
+    if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
+    const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+    if (!bearer) return res.status(401).json({ error: 'Нужна авторизация.' });
+    const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
+    const deviceToken = String(req.body?.token || '').trim();
+    const platform = String(req.body?.platform || 'web').slice(0, 20);
+    if (deviceToken.length < 20 || deviceToken.length > 4096) return res.status(400).json({ error: 'Некорректный push-токен.' });
+    const list = (pushTokens.get(decoded.uid) || []).filter(item => item.token !== deviceToken);
+    list.push({ token: deviceToken, platform, updatedAt: Date.now() });
+    pushTokens.set(decoded.uid, list.slice(-10));
+    save();
+    res.json({ ok: true });
+  } catch {
+    res.status(401).json({ error: 'Не удалось подтвердить аккаунт для уведомлений.' });
+  }
+});
+
+app.post('/api/push/unregister', async (req, res) => {
+  try {
+    if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
+    const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+    const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
+    const deviceToken = String(req.body?.token || '');
+    const list = (pushTokens.get(decoded.uid) || []).filter(item => item.token !== deviceToken);
+    if (list.length) pushTokens.set(decoded.uid, list); else pushTokens.delete(decoded.uid);
+    save();
+    res.json({ ok: true });
+  } catch {
+    res.status(401).json({ error: 'Не удалось отключить уведомления.' });
+  }
+});
+
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 // Firebase ID-token validation. The API key is public; keep it in Render env for easy setup.
@@ -362,6 +405,37 @@ function rejectIfMuted(socket) {
   return true;
 }
 
+async function sendPushToNickname(nickname, title, body, data = {}) {
+  if (!firebaseAdminMessaging) return;
+  const uid = registry.get(nickname)?.ownerUid;
+  if (!uid) return;
+  const devices = pushTokens.get(uid) || [];
+  if (!devices.length) return;
+  const tokens = devices.map(item => item.token);
+  try {
+    const result = await firebaseAdminMessaging.sendEachForMulticast({
+      tokens,
+      notification: { title: String(title).slice(0, 100), body: String(body).slice(0, 240) },
+      data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
+      webpush: { fcmOptions: { link: 'https://screen-call.onrender.com' } }
+    });
+    if (result.failureCount) {
+      const invalid = new Set();
+      result.responses.forEach((response, index) => {
+        const code = response.error?.code || '';
+        if (code.includes('registration-token-not-registered') || code.includes('invalid-registration-token')) invalid.add(tokens[index]);
+      });
+      if (invalid.size) {
+        const remaining = devices.filter(item => !invalid.has(item.token));
+        if (remaining.length) pushTokens.set(uid, remaining); else pushTokens.delete(uid);
+        save();
+      }
+    }
+  } catch (error) {
+    console.warn('Push send failed:', error.message);
+  }
+}
+
 function chatKey(a, b) {
   return [a, b].sort((x, y) => x.localeCompare(y)).join('::');
 }
@@ -391,7 +465,7 @@ function getUser(nick) {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
 
     for (const [nick, v] of Object.entries(raw)) {
-      if (['_messages', '_groups', '_reports', '_moderation'].includes(nick)) continue;
+      if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens'].includes(nick)) continue;
       const clean = cleanNick(nick);
       if (!clean) continue;
       const u = getUser(clean);
@@ -405,6 +479,7 @@ function getUser(nick) {
 
     for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
     for (const [uid, value] of Object.entries(raw._moderation || {})) if (value && typeof value === 'object') moderation.set(uid, value);
+    for (const [uid, value] of Object.entries(raw._pushTokens || {})) if (Array.isArray(value)) pushTokens.set(uid, value.slice(0, 10));
     for (const [key, list] of Object.entries(raw._messages || {})) {
       if (Array.isArray(list)) conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
     }
@@ -436,6 +511,7 @@ function save() {
     out._groups = Object.fromEntries(groups);
     out._reports = Object.fromEntries(reports);
     out._moderation = Object.fromEntries(moderation);
+    out._pushTokens = Object.fromEntries(pushTokens);
     fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
   }, 300);
 }
@@ -714,7 +790,12 @@ io.on('connection', (socket) => {
     if (!nick || !group?.members.includes(nick) || !body || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
     const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, at: Date.now() };
     group.messages[channelId] ||= []; group.messages[channelId].push(message); group.messages[channelId] = group.messages[channelId].slice(-MAX_MESSAGES_PER_CHAT); save();
-    for (const member of group.members) { const target = registry.get(member)?.socketId; if (target) io.to(target).emit('group-chat-message', { groupId: group.id, channelId, message }); }
+    for (const member of group.members) {
+      if (member === nick) continue;
+      const target = registry.get(member)?.socketId;
+      if (target) io.to(target).emit('group-chat-message', { groupId: group.id, channelId, message });
+      else void sendPushToNickname(member, 'Сообщение в группе ' + group.name, nick + ': ' + body, { type: 'group', groupId: group.id, channelId });
+    }
   });
   /* --- Group voice mesh signalling --- */
   function removeGroupVoice(sock, groupId, channelId) {
@@ -854,9 +935,8 @@ io.on('connection', (socket) => {
     socket.emit('chat-message', message);
 
     const targetId = registry.get(to)?.socketId;
-    if (targetId) {
-      io.to(targetId).emit('chat-message', message);
-    }
+    if (targetId) io.to(targetId).emit('chat-message', message);
+    else void sendPushToNickname(to, 'Сообщение от ' + me, body, { type: 'direct', from: me });
   });
 
   /* --- звонок --- */
