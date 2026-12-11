@@ -141,7 +141,7 @@ app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
     } while (pageToken && users.length < 20000);
     const nickByUid = new Map([...registry.entries()].filter(([, u]) => u.ownerUid).map(([nickname, u]) => [u.ownerUid, nickname]));
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ users: users.map(user => ({ ...user, nickname: nickByUid.get(user.uid) || '', moderation: moderation.get(user.uid) || null })), truncated: !!pageToken });
+    res.json({ users: users.map(user => ({ ...user, nickname: nickByUid.get(user.uid) || '', moderation: moderation.get(user.uid) || null, strikes: Number(moderation.get(user.uid)?.strikes || 0) })), truncated: !!pageToken });
   } catch (error) { res.status(502).json({ error: 'Не удалось получить аккаунты Firebase: ' + error.message }); }
 });
 
@@ -157,19 +157,53 @@ app.post('/admin/api/moderation', requireAdmin, (req, res) => {
   const hours = Number(req.body?.hours);
   const reportId = String(req.body?.reportId || '').trim();
   if (!uid || uid.length > 128) return res.status(400).json({ error: 'Некорректный UID.' });
-  if (!['ban', 'mute', 'unban', 'unmute', 'dismiss'].includes(action)) return res.status(400).json({ error: 'Неизвестное действие.' });
+  if (!['ban', 'mute', 'unban', 'unmute', 'dismiss', 'confirm-report'].includes(action)) return res.status(400).json({ error: 'Неизвестное действие.' });
   if (['ban', 'mute'].includes(action) && (!Number.isFinite(hours) || hours < 0 || hours > 8760)) return res.status(400).json({ error: 'Срок должен быть от 0 до 8760 часов.' });
-  if (action === 'ban' || action === 'mute') {
+
+  if (action === 'confirm-report') {
+    const report = reports.get(reportId);
+    if (!report || report.status !== 'pending' || report.targetUid !== uid) return res.status(409).json({ error: 'Эта жалоба уже рассмотрена или не найдена.' });
+    const current = moderation.get(uid) || {};
+    current.strikes = Math.max(0, Number(current.strikes) || 0) + 1;
+    const strike = current.strikes;
+    const now = Date.now();
+    let message;
+    if (strike === 1) {
+      message = 'Предупреждение: на твой аккаунт поступила подтверждённая жалоба. Пожалуйста, больше не нарушай правила.';
+      current.warning = { strikes: strike, message, createdAt: now, reason: report.reason };
+    } else if (strike === 2) {
+      message = 'Последнее предупреждение: это уже вторая подтверждённая жалоба. Следующая жалоба приведёт к бану аккаунта.';
+      current.warning = { strikes: strike, message, createdAt: now, reason: report.reason };
+    } else {
+      const banHours = strike === 3 ? 24 : strike === 4 ? 72 : strike === 5 ? 168 : strike === 6 ? 720 : 0;
+      const durationText = banHours === 0 ? 'навсегда' : banHours + ' ч.';
+      message = 'Аккаунт заблокирован за ' + strike + '-ю подтверждённую жалобу на ' + durationText + '. Причина: ' + report.reason;
+      current.ban = { reason: 'Подтверждённая жалоба №' + strike + ': ' + report.reason, until: banHours === 0 ? null : now + banHours * 3600000, by: 'report-escalation', createdAt: now, strike };
+      current.warning = { strikes: strike, message, createdAt: now, reason: report.reason };
+      for (const sock of io.sockets.sockets.values()) if (sock.data.firebaseUid === uid) {
+        sock.emit('moderation-kick', { reason: current.ban.reason, until: current.ban.until });
+        sock.disconnect(true);
+      }
+    }
+    moderation.set(uid, current);
+    report.status = 'actioned';
+    report.moderationResult = { strikes: strike, message, ban: current.ban || null, createdAt: now };
+    if (strike < 3) for (const sock of io.sockets.sockets.values()) if (sock.data.firebaseUid === uid) sock.emit('moderation-warning', { strikes: strike, message });
+  } else if (action === 'ban' || action === 'mute') {
     const current = moderation.get(uid) || {};
     current[action] = { reason: reason || (action === 'ban' ? 'Нарушение правил' : 'Нарушение правил чата'), until: hours === 0 ? null : Date.now() + hours * 3600000, by: 'admin', createdAt: Date.now() };
     moderation.set(uid, current);
     if (action === 'ban') for (const sock of io.sockets.sockets.values()) if (sock.data.firebaseUid === uid) { sock.emit('moderation-kick', { reason: current.ban.reason, until: current.ban.until }); sock.disconnect(true); }
   } else if (action === 'unban' || action === 'unmute') {
     const current = moderation.get(uid);
-    if (current) { delete current[action === 'unban' ? 'ban' : 'mute']; if (!current.ban && !current.mute) moderation.delete(uid); }
+    if (current) {
+      delete current[action === 'unban' ? 'ban' : 'mute'];
+      if (!current.ban && !current.mute && !current.strikes && !current.warning) moderation.delete(uid);
+    }
+  } else if (action === 'dismiss') {
+    const report = reports.get(reportId);
+    if (report && report.targetUid === uid && report.status === 'pending') report.status = 'dismissed';
   }
-  if (reportId && reports.has(reportId) && action === 'dismiss') reports.get(reportId).status = 'reviewed';
-  if (reportId && reports.has(reportId) && ['ban', 'mute'].includes(action)) reports.get(reportId).status = 'actioned';
   save();
   res.json({ ok: true, moderation: moderation.get(uid) || null });
 });
@@ -562,6 +596,8 @@ io.on('connection', (socket) => {
       friends: friendList(nick),
       callRestored: !!restoredRoom,
     });
+    const accountModeration = moderation.get(uid);
+    if (accountModeration?.warning?.message) socket.emit('moderation-warning', { strikes: accountModeration.warning.strikes, message: accountModeration.warning.message });
 
     if (restoredRoom) {
       socket.emit('call-restored', { roomId: restoredRoom });
