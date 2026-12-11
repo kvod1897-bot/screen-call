@@ -163,7 +163,7 @@ app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
 
 app.get('/admin/api/reports', requireAdmin, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ reports: [...reports.values()].sort((a, b) => b.createdAt - a.createdAt), role: _req.adminRole });
+  res.json({ reports: [...reports.values()].map(report => ({ ...report, strikes: Number(moderation.get(report.targetUid)?.strikes || 0) })).sort((a, b) => b.createdAt - a.createdAt), role: _req.adminRole });
 });
 
 app.post('/admin/api/moderation', requireAdmin, (req, res) => {
