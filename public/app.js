@@ -40,6 +40,33 @@ const acceptBtn = $('accept-btn');
 const declineBtn = $('decline-btn');
 const meName = $('me-name');
 const meInput = $('me-input');
+const openWorkspaceBtn = $('open-chat-workspace');
+const workspace = $('chat-workspace');
+const workspaceClose = $('workspace-close');
+const workspaceX = $('workspace-x');
+const serverListEl = $('server-list');
+const channelListEl = $('channel-list');
+const workspaceTitle = $('workspace-title');
+const workspaceChannelTitle = $('workspace-channel-title');
+const workspaceSubtitle = $('workspace-subtitle');
+const workspaceMessages = $('workspace-messages');
+const workspaceChatForm = $('workspace-chat-form');
+const workspaceChatInput = $('workspace-chat-input');
+const createGroupBtn = $('create-group');
+const createChannelBtn = $('create-channel');
+const inviteGroupBtn = $('invite-group');
+const leaveGroupCallBtn = $('leave-group-call');
+const dmHomeBtn = $('dm-home');
+const workspaceMe = $('workspace-me');
+const groupAudioBox = $('group-audio');
+let groups = [];
+let workspaceMode = 'dm';
+let activeGroupId = null;
+let activeChannelId = null;
+let activeFriend = null;
+let workspaceMessagesData = [];
+let groupVoice = null;
+const groupVoicePeers = new Map();
 
 /* ================= ICE / TURN ================= */
 
@@ -240,13 +267,162 @@ function renderChatMessages() {
 }
 
 function openChat(friendName) {
-  selectedChat = friendName;
-  chatMessages = [];
-  chatTitle.textContent = `Чат с ${friendName}`;
-  chatPanel.hidden = false;
-  renderChatMessages();
+  openWorkspace();
+  workspaceMode = 'dm'; activeFriend = friendName; selectedChat = friendName;
+  activeGroupId = null; activeChannelId = null;
+  workspaceTitle.textContent = 'Личные сообщения';
+  workspaceChannelTitle.textContent = friendName;
+  workspaceSubtitle.textContent = 'Личный чат';
+  workspaceChatInput.disabled = false;
+  workspaceChatForm.querySelector('button').disabled = false;
+  leaveGroupCallBtn.hidden = true;
+  renderWorkspaceNav();
+  workspaceMessagesData = []; renderWorkspaceMessages();
   socket.emit('chat-history', friendName);
-  chatInput.focus();
+  workspaceChatInput.focus();
+}
+
+function openWorkspace() {
+  workspace.hidden = false;
+  document.querySelector('.layout').hidden = true;
+  workspaceMe.textContent = me || '—';
+  socket.emit('groups-list');
+  renderWorkspaceNav();
+}
+
+function closeWorkspace() {
+  if (groupVoice) leaveGroupVoice();
+  workspace.hidden = true;
+  document.querySelector('.layout').hidden = false;
+}
+
+function renderWorkspaceMessages() {
+  workspaceMessages.replaceChildren();
+  if (!workspaceMessagesData.length) {
+    const empty = document.createElement('div');
+    empty.className = 'workspace-welcome';
+    empty.textContent = 'Пока нет сообщений. Напиши первым!';
+    workspaceMessages.append(empty);
+    return;
+  }
+  for (const message of workspaceMessagesData) {
+    const item = document.createElement('div');
+    item.className = 'workspace-message' + (message.from === me ? ' mine' : '');
+    const body = document.createElement('span'); body.textContent = message.text;
+    const meta = document.createElement('small'); meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
+    item.append(body, meta); workspaceMessages.append(item);
+  }
+  workspaceMessages.scrollTop = workspaceMessages.scrollHeight;
+}
+
+function renderWorkspaceNav() {
+  if (!workspace || workspace.hidden) return;
+  serverListEl.replaceChildren(); channelListEl.replaceChildren();
+  const friendHeader = document.createElement('div'); friendHeader.className='channel-section'; friendHeader.textContent='ДРУЗЬЯ'; channelListEl.append(friendHeader);
+  for (const friend of friends) {
+    const b=document.createElement('button'); b.className='channel-item'+(workspaceMode==='dm'&&activeFriend===friend.name?' active':'');
+    const icon=document.createElement('span'); icon.className='channel-symbol'; icon.textContent='@';
+    const label=document.createElement('span'); label.textContent=friend.name+(friend.online?' · онлайн':'');
+    b.append(icon,label); b.onclick=()=>openChat(friend.name); channelListEl.append(b);
+  }
+  const groupHeader=document.createElement('div'); groupHeader.className='channel-section'; groupHeader.textContent='ГРУППЫ'; channelListEl.append(groupHeader);
+  for (const group of groups) {
+    const b=document.createElement('button'); b.className='rail-button'+(activeGroupId===group.id?' active':'');
+    b.textContent=group.name.slice(0,2).toUpperCase(); b.title=group.name;
+    b.onclick=()=>openGroup(group.id); serverListEl.append(b);
+  }
+  const group=groups.find(g=>g.id===activeGroupId);
+  if(group){
+    workspaceTitle.textContent=group.name;
+    const th=document.createElement('div');th.className='channel-section';th.textContent='ТЕКСТОВЫЕ КАНАЛЫ';channelListEl.append(th);
+    for(const ch of group.channels.filter(x=>x.type==='text')){
+      const b=document.createElement('button');b.className='channel-item'+(activeChannelId===ch.id?' active':'');
+      const icon=document.createElement('span');icon.className='channel-symbol';icon.textContent='#';
+      const label=document.createElement('span');label.textContent=ch.name;b.append(icon,label);
+      b.onclick=()=>openGroupChannel(group.id,ch.id);channelListEl.append(b);
+    }
+    const vh=document.createElement('div');vh.className='channel-section';vh.textContent='ГОЛОСОВЫЕ КАНАЛЫ';channelListEl.append(vh);
+    for(const ch of group.channels.filter(x=>x.type==='voice')){
+      const b=document.createElement('button');b.className='channel-item'+(groupVoice?.channelId===ch.id?' active':'');
+      const icon=document.createElement('span');icon.className='channel-symbol';icon.textContent='♫';
+      const label=document.createElement('span');label.textContent=ch.name;b.append(icon,label);
+      b.onclick=()=>joinGroupVoice(group.id,ch.id);channelListEl.append(b);
+    }
+  }
+  createChannelBtn.hidden=!(group&&group.owner===me);
+  inviteGroupBtn.hidden=!(group&&group.owner===me);
+}
+
+function openGroup(groupId) {
+  const group=groups.find(g=>g.id===groupId);if(!group)return;
+  if(groupVoice&&groupVoice.groupId!==groupId)leaveGroupVoice();
+  workspaceMode='group';activeGroupId=groupId;activeFriend=null;
+  const first=group.channels.find(c=>c.type==='text');
+  renderWorkspaceNav();
+  if(first)openGroupChannel(groupId,first.id);
+}
+
+function openGroupChannel(groupId,channelId) {
+  const group=groups.find(g=>g.id===groupId),channel=group?.channels.find(c=>c.id===channelId&&c.type==='text');
+  if(!channel)return;
+  workspaceMode='group';activeGroupId=groupId;activeChannelId=channelId;activeFriend=null;
+  workspaceChannelTitle.textContent='# '+channel.name;workspaceSubtitle.textContent=group.name+' · '+group.members.length+' участн.';
+  workspaceChatInput.disabled=false;workspaceChatForm.querySelector('button').disabled=false;
+  leaveGroupCallBtn.hidden=true;renderWorkspaceNav();
+  workspaceMessagesData=[];renderWorkspaceMessages();
+  socket.emit('group-chat-history',{groupId,channelId});
+}
+
+function groupVoiceClosePeer(id) {
+  const entry=groupVoicePeers.get(id);if(!entry)return;
+  entry.pc.close();groupVoicePeers.delete(id);document.getElementById('group-audio-'+id)?.remove();
+}
+function createGroupVoicePeer(id,nickname,offer) {
+  if(groupVoicePeers.has(id))return groupVoicePeers.get(id);
+  const peer=new RTCPeerConnection({iceServers:ICE_SERVERS});
+  const pending=[];
+  const stream=micOutputStream||micStream,track=stream?.getAudioTracks()[0];
+  if(track)peer.addTrack(track,stream);
+  peer.onicecandidate=({candidate})=>{if(candidate&&groupVoice)socket.emit('group-voice-signal',{to:id,data:{candidate}});};
+  peer.ontrack=({track})=>{
+    let audio=document.getElementById('group-audio-'+id);
+    if(!audio){audio=document.createElement('audio');audio.id='group-audio-'+id;audio.autoplay=true;groupAudioBox.append(audio);}
+    audio.srcObject=new MediaStream([track]);audio.play().catch(()=>{});
+  };
+  const entry={pc:peer,pending,nickname};groupVoicePeers.set(id,entry);
+  if(offer)peer.createOffer().then(o=>peer.setLocalDescription(o)).then(()=>socket.emit('group-voice-signal',{to:id,data:{description:peer.localDescription}})).catch(e=>console.warn('Group voice offer',e));
+  return entry;
+}
+async function handleGroupVoiceSignal(from,data) {
+  let entry=groupVoicePeers.get(from);if(!entry)entry=createGroupVoicePeer(from,'Участник',false);
+  try{
+    if(data.description){
+      await entry.pc.setRemoteDescription(data.description);
+      for(const c of entry.pending.splice(0))await entry.pc.addIceCandidate(c);
+      if(data.description.type==='offer'){
+        const answer=await entry.pc.createAnswer();await entry.pc.setLocalDescription(answer);
+        socket.emit('group-voice-signal',{to:from,data:{description:entry.pc.localDescription}});
+      }
+    }else if(data.candidate){
+      if(entry.pc.remoteDescription)await entry.pc.addIceCandidate(data.candidate);else entry.pending.push(data.candidate);
+    }
+  }catch(e){console.warn('Group voice signal',e);}
+}
+async function joinGroupVoice(groupId,channelId) {
+  try{
+    if(groupVoice)leaveGroupVoice();
+    await ensureMic();micOn=true;
+    groupVoice={groupId,channelId};
+    socket.emit('group-voice-join',{groupId,channelId});
+    workspaceChannelTitle.textContent='♫ Голосовой канал';
+    workspaceSubtitle.textContent='Подключение микрофона…';
+    leaveGroupCallBtn.hidden=false;renderWorkspaceNav();
+  }catch(e){toast('Не удалось включить микрофон: '+e.message);}
+}
+function leaveGroupVoice() {
+  socket.emit('group-voice-leave');groupVoice=null;
+  for(const id of [...groupVoicePeers.keys()])groupVoiceClosePeer(id);
+  leaveGroupCallBtn.hidden=true;renderWorkspaceNav();
 }
 
 function setRemoteScreen(on) {
@@ -1097,9 +1273,30 @@ socket.on('call-started', async ({ peer, initiator }) => {
 
 socket.on('chat-history', ({ peer, messages }) => {
   if (peer !== selectedChat || !Array.isArray(messages)) return;
-  chatMessages = messages;
-  renderChatMessages();
+  chatMessages = messages; renderChatMessages();
+  if(workspaceMode==='dm'&&activeFriend===peer){workspaceMessagesData=messages;renderWorkspaceMessages();}
 });
+socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
+socket.on('group-created', ({group}) => { if(group){groups.push(group);openGroup(group.id);} });
+socket.on('group-chat-history', ({groupId,channelId,messages}) => {
+  if(workspaceMode!=='group'||activeGroupId!==groupId||activeChannelId!==channelId)return;
+  workspaceMessagesData=Array.isArray(messages)?messages:[];renderWorkspaceMessages();
+});
+socket.on('group-chat-message', ({groupId,channelId,message}) => {
+  if(workspaceMode==='group'&&activeGroupId===groupId&&activeChannelId===channelId){
+    if(!workspaceMessagesData.some(m=>m.id===message.id)){workspaceMessagesData.push(message);renderWorkspaceMessages();}
+  }else if(message.from!==me)toast('Новое сообщение в группе от '+message.from);
+});
+socket.on('group-voice-peers', ({groupId,channelId,peers}) => {
+  if(!groupVoice||groupVoice.groupId!==groupId||groupVoice.channelId!==channelId)return;
+  workspaceSubtitle.textContent='В голосовом канале';
+  for(const peer of peers||[])createGroupVoicePeer(peer.id,peer.nickname,String(socket.id).localeCompare(String(peer.id))<0);
+});
+socket.on('group-voice-peer-joined', ({id,nickname}) => {
+  if(groupVoice)createGroupVoicePeer(id,nickname,String(socket.id).localeCompare(String(id))<0);
+});
+socket.on('group-voice-peer-left', ({peerId}) => groupVoiceClosePeer(peerId));
+socket.on('group-voice-signal', ({from,data}) => handleGroupVoiceSignal(from,data));
 
 socket.on('chat-message', (message) => {
   if (!message || typeof message.text !== 'string') return;
@@ -1107,6 +1304,7 @@ socket.on('chat-message', (message) => {
     if (selectedChat === message.to && !chatMessages.some((m) => m.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
+      if(workspaceMode==='dm'&&activeFriend===message.to){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
     return;
   }
@@ -1115,6 +1313,7 @@ socket.on('chat-message', (message) => {
     if (!chatMessages.some((m) => m.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
+      if(workspaceMode==='dm'&&activeFriend===message.from){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
   } else {
     toast(`Новое сообщение от ${message.from}`);
@@ -1238,6 +1437,7 @@ function updateUi() {
 function refresh() {
   renderFriends();
   updateUi();
+  renderWorkspaceNav();
 }
 
 socket.on('registered', ({ nickname, friends: list, callRestored }) => {
@@ -1253,6 +1453,8 @@ socket.on('registered', ({ nickname, friends: list, callRestored }) => {
   meInput.value = me;
 
   friends = list;
+  workspaceMe.textContent = me;
+  socket.emit('groups-list');
 
   overlay.hidden = true;
   loginError.hidden = true;
@@ -1274,6 +1476,7 @@ socket.on('register-error', (msg) => {
 socket.on('friends', (list) => {
   friends = list;
   refresh();
+  renderWorkspaceNav();
 });
 
 socket.on('friend-presence', ({ name, online }) => {
@@ -1539,6 +1742,35 @@ chatCloseBtn.addEventListener('click', () => {
 });
 
 chatNotificationsBtn.addEventListener('click', enableNotifications);
+
+openWorkspaceBtn.addEventListener('click',openWorkspace);
+workspaceClose.addEventListener('click',closeWorkspace);
+workspaceX.addEventListener('click',closeWorkspace);
+dmHomeBtn.addEventListener('click',()=>{
+  workspaceMode='dm';activeGroupId=null;activeChannelId=null;activeFriend=null;
+  workspaceTitle.textContent='Личные сообщения';workspaceChannelTitle.textContent='Выбери друга';
+  workspaceSubtitle.textContent='Переписка один на один';workspaceChatInput.disabled=true;
+  workspaceChatForm.querySelector('button').disabled=true;leaveGroupCallBtn.hidden=true;
+  renderWorkspaceNav();workspaceMessagesData=[];renderWorkspaceMessages();
+});
+createGroupBtn.addEventListener('click',()=>{
+  const name=prompt('Название группы:');if(name?.trim())socket.emit('group-create',{name:name.trim()});
+});
+inviteGroupBtn.addEventListener('click',()=>{
+  const nickname=prompt('Ник друга для добавления:');if(nickname?.trim()&&activeGroupId)socket.emit('group-invite',{groupId:activeGroupId,nickname:nickname.trim()});
+});
+createChannelBtn.addEventListener('click',()=>{
+  if(!activeGroupId)return;const name=prompt('Название канала:');if(!name?.trim())return;
+  const type=confirm('Создать голосовой канал? Нажми OK для голосового, Отмена для текстового.')?'voice':'text';
+  socket.emit('group-channel-create',{groupId:activeGroupId,name:name.trim(),type});
+});
+workspaceChatForm.addEventListener('submit',e=>{
+  e.preventDefault();const text=workspaceChatInput.value.trim();if(!text)return;
+  if(workspaceMode==='dm'&&activeFriend)socket.emit('chat-send',{to:activeFriend,text});
+  else if(workspaceMode==='group'&&activeGroupId&&activeChannelId)socket.emit('group-chat-send',{groupId:activeGroupId,channelId:activeChannelId,text});
+  workspaceChatInput.value='';
+});
+leaveGroupCallBtn.addEventListener('click',leaveGroupVoice);
 
 sysChk.addEventListener('change', () => {
   applyLocalTracks();
