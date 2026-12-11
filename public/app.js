@@ -1513,6 +1513,7 @@ socket.on('friend-presence', ({ name, online }) => {
 });
 
 socket.on('toast', toast);
+socket.on('moderation-warning', ({ message }) => toast(message || 'Тебе вынесено предупреждение за жалобу.'));
 socket.on('report-submitted', () => toast('Жалоба отправлена модератору.'));
 socket.on('moderation-kick', ({ reason, until }) => {
   localEnd();overlay.hidden = false;
