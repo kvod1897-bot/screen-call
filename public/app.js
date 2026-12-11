@@ -28,6 +28,12 @@ const callStateEl = $('call-state');
 const overlay = $('overlay');
 const loginError = $('login-error');
 const nickInput = $('nick-input');
+const emailInput = $('email-input');
+const passwordInput = $('password-input');
+const authHint = $('auth-hint');
+const authResend = $('auth-resend');
+const authConfirmed = $('auth-confirmed');
+let authMode = 'login';
 const incomingBox = $('incoming');
 const incomingTitle = $('incoming-title');
 const acceptBtn = $('accept-btn');
@@ -88,8 +94,14 @@ const iceConfigReady = loadIceConfig();
 /* ================= соединение с сервером ================= */
 
 const socket = io({
+  autoConnect: false,
   transports: ['websocket', 'polling'],
   reconnectionDelayMax: 4000,
+  auth: (callback) => {
+    const user = window.ScreenCallAuth?.currentUser();
+    if (!user) return callback({});
+    user.getIdToken().then((token) => callback({ token })).catch(() => callback({}));
+  },
 });
 
 const cleanNick = (s) =>
@@ -1247,8 +1259,8 @@ socket.on('registered', ({ nickname, friends: list }) => {
 });
 
 socket.on('register-error', (msg) => {
-  loginError.textContent = msg;
-  loginError.hidden = false;
+  showAuthError(msg);
+  overlay.hidden = false;
 });
 
 socket.on('friends', (list) => {
@@ -1302,21 +1314,134 @@ socket.on('connect', () => {
 
 /* ================= UI ================= */
 
-$('login-form').addEventListener('submit', (e) => {
-  e.preventDefault();
+function showAuthError(message) {
+  loginError.textContent = message;
+  loginError.hidden = !message;
+}
 
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = mode === 'register';
+  $('auth-title').textContent = registering ? 'Создать аккаунт' : 'Вход в Screen Call';
+  $('auth-submit').textContent = registering ? 'Зарегистрироваться' : 'Войти';
+  $('auth-login-tab').classList.toggle('primary', !registering);
+  $('auth-login-tab').classList.toggle('ghost', registering);
+  $('auth-register-tab').classList.toggle('primary', registering);
+  $('auth-register-tab').classList.toggle('ghost', !registering);
+  $('nick-field').hidden = !registering && !!localStorage.getItem('sc-nick');
+  passwordInput.autocomplete = registering ? 'new-password' : 'current-password';
+  authHint.textContent = '';
+  showAuthError('');
+}
+
+$('auth-login-tab').addEventListener('click', () => setAuthMode('login'));
+$('auth-register-tab').addEventListener('click', () => setAuthMode('register'));
+
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showAuthError('');
+  authHint.textContent = '';
+  authResend.hidden = true;
+  authConfirmed.hidden = true;
+
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
   const nick = cleanNick(nickInput.value);
 
-  if (!nick) {
-    loginError.textContent =
-      'Ник: буквы, цифры, «_» и «-», до 20 символов';
-
-    loginError.hidden = false;
-
-    return;
+  if (authMode === 'register' && !nick) {
+    return showAuthError('Введи ник: буквы, цифры, _ и -, до 20 символов.');
   }
 
-  socket.emit('register', nick);
+  if (authMode === 'register' && nick.length < 3) {
+    return showAuthError('Ник должен содержать минимум 3 символа.');
+  }
+
+  try {
+    if (!window.ScreenCallAuth) throw new Error('Модуль авторизации ещё загружается. Обнови страницу.');
+    if (authMode === 'register') {
+      localStorage.setItem('sc-nick', nick);
+      await window.ScreenCallAuth.register(email, password);
+      authHint.textContent = 'Аккаунт создан. Открой письмо от Firebase и подтверди почту, затем нажми «Я подтвердил почту».';
+      authResend.hidden = false;
+      authConfirmed.hidden = false;
+    } else {
+      const credential = await window.ScreenCallAuth.login(email, password);
+      await credential.user.reload();
+      if (!credential.user.emailVerified) {
+        authHint.textContent = 'Почта ещё не подтверждена. Проверь входящие и папку «Спам».';
+        authResend.hidden = false;
+        authConfirmed.hidden = false;
+        return;
+      }
+
+      let savedNick = cleanNick(localStorage.getItem('sc-nick') || '');
+      if (!savedNick) {
+        if (!nick || nick.length < 3) {
+          authHint.textContent = 'Для первого входа укажи ник, который будут видеть друзья.';
+          $('nick-field').hidden = false;
+          return;
+        }
+        savedNick = nick;
+        localStorage.setItem('sc-nick', savedNick);
+      }
+      me = savedNick;
+      if (!socket.connected) socket.connect();
+      setStatus('подключаемся…', 'wait');
+    }
+  } catch (error) {
+    const messages = {
+      'auth/email-already-in-use': 'Этот адрес уже зарегистрирован. Переключись на «Войти».',
+      'auth/invalid-email': 'Проверь адрес электронной почты.',
+      'auth/weak-password': 'Пароль должен содержать минимум 6 символов.',
+      'auth/invalid-credential': 'Неверная почта или пароль.',
+      'auth/user-not-found': 'Аккаунт не найден.',
+      'auth/wrong-password': 'Неверная почта или пароль.',
+      'auth/too-many-requests': 'Слишком много попыток. Попробуй позже.',
+      'auth/network-request-failed': 'Нет соединения с Firebase. Проверь интернет.',
+    };
+    showAuthError(messages[error.code] || error.message || 'Не удалось выполнить вход.');
+  }
+});
+
+authResend.addEventListener('click', async () => {
+  try {
+    await window.ScreenCallAuth.resendVerification();
+    authHint.textContent = 'Письмо отправлено повторно. Проверь также папку «Спам».';
+  } catch (error) {
+    showAuthError(error.message || 'Не удалось отправить письмо.');
+  }
+});
+
+authConfirmed.addEventListener('click', async () => {
+  try {
+    const user = await window.ScreenCallAuth.reloadCurrentUser();
+    if (!user?.emailVerified) {
+      return showAuthError('Пока не вижу подтверждения. Открой ссылку из письма и попробуй снова.');
+    }
+    const savedNick = cleanNick(localStorage.getItem('sc-nick') || '');
+    if (!savedNick) {
+      $('nick-field').hidden = false;
+      return showAuthError('Введи ник для друзей и нажми «Войти».');
+    }
+    me = savedNick;
+    socket.auth = (callback) => user.getIdToken(true).then((token) => callback({ token })).catch(() => callback({}));
+    if (!socket.connected) socket.connect();
+    setStatus('подключаемся…', 'wait');
+  } catch (error) {
+    showAuthError(error.message || 'Не удалось проверить почту.');
+  }
+});
+
+$('auth-reset').addEventListener('click', async () => {
+  const email = emailInput.value.trim();
+  if (!email) return showAuthError('Сначала введи свою почту.');
+  try {
+    await window.ScreenCallAuth.resetPassword(email);
+    authHint.textContent = 'Письмо для смены пароля отправлено.';
+    showAuthError('');
+  } catch (error) {
+    showAuthError(error.message || 'Не удалось отправить письмо.');
+  }
 });
 
 $('add-form').addEventListener('submit', (e) => {
@@ -1338,12 +1463,8 @@ $('change-nick').addEventListener('click', () => {
   }
 
   localEnd();
-
-  me = '';
-
-  localStorage.removeItem('sc-nick');
-
-  location.reload();
+  socket.disconnect();
+  window.ScreenCallAuth?.logout().finally(() => location.reload());
 });
 
 acceptBtn.addEventListener('click', () => {
@@ -1552,18 +1673,43 @@ setInterval(pollStats, 1000);
 
 /* ================= старт ================= */
 
-const saved = cleanNick(
-  localStorage.getItem('sc-nick') || ''
-);
+const saved = cleanNick(localStorage.getItem('sc-nick') || '');
+if (saved) me = saved;
+$('nick-field').hidden = !!saved;
+refresh();
+setStatus('ожидаем входа…', 'wait');
 
-if (saved) {
-  me = saved;
-  nickInput.value = saved;
+window.addEventListener('screen-call-auth-state', async (event) => {
+  const user = event.detail;
+  if (!user) {
+    if (socket.connected) socket.disconnect();
+    overlay.hidden = false;
+    return;
+  }
 
-  socket.emit('register', saved);
+  try {
+    await user.reload();
+    if (!user.emailVerified) {
+      if (socket.connected) socket.disconnect();
+      overlay.hidden = false;
+      authHint.textContent = 'Подтверди почту по ссылке из письма, затем нажми «Я подтвердил почту».';
+      authResend.hidden = false;
+      authConfirmed.hidden = false;
+      return;
+    }
 
-  setStatus('подключаюсь…', 'wait');
-} else {
-  refresh();
-  nickInput.focus();
-}
+    const nick = cleanNick(localStorage.getItem('sc-nick') || '');
+    if (!nick) {
+      overlay.hidden = false;
+      $('nick-field').hidden = false;
+      return;
+    }
+
+    me = nick;
+    if (!socket.connected) socket.connect();
+    setStatus('подключаемся…', 'wait');
+  } catch (error) {
+    console.warn('Firebase session refresh failed:', error);
+    overlay.hidden = false;
+  }
+});
