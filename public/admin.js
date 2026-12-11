@@ -56,21 +56,35 @@ function renderUsers(){
   }
 }
 async function refresh(){
+  // Сначала обновляем основную панель. Ошибка GitHub не должна закрывать доступ к пользователям.
   try{
-    const [overview,builds]=await Promise.all([api('/admin/api/overview'),api('/admin/api/build-status')]);
+    const overview=await api('/admin/api/overview');
     cachedUsers=overview.users||[];
     $('total-users').textContent=overview.stats.totalUsers;
     $('online-users').textContent=overview.stats.onlineUsers;
     $('active-calls').textContent=overview.stats.activeCalls+' / '+overview.stats.pendingCalls;
     $('groups-count').textContent=overview.stats.groups;
     $('users-updated').textContent='Обновлено: '+date(overview.generatedAt);
-    $('build-updated').textContent='Последние запуски';
-    renderUsers();renderBuilds(builds.runs||[]);
+    renderUsers();
     $('connection').textContent='Сервер доступен';$('connection').className='pill ok';
   }catch(error){
     $('connection').textContent='Нет доступа';$('connection').className='pill bad';
     if(error.message.includes('пароль')||error.message.includes('сессия'))logout();
-    else $('build-list').textContent=error.message;
+    $('users-list').textContent=error.message;
+    return;
+  }
+
+  // Статус сборок загружается независимо и не влияет на авторизацию.
+  try{
+    const builds=await api('/admin/api/build-status');
+    $('build-updated').textContent='Последние запуски';
+    renderBuilds(builds.runs||[]);
+  }catch(error){
+    $('build-updated').textContent='Статус сборок недоступен';
+    const root=$('build-list');root.replaceChildren();
+    const message=document.createElement('div');message.className='empty';
+    message.textContent='Не удалось загрузить сборки GitHub: '+error.message;
+    root.append(message);
   }
 }
 function login(){
