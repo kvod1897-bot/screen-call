@@ -95,7 +95,7 @@
     <aside class="channel-sidebar">
       <div class="channel-top"><strong id="workspace-title">Сообщения</strong><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
       <div id="channel-list" class="channel-list"></div>
-      <div class="channel-bottom"><span id="workspace-me">—</span><button id="create-channel" class="mini ghost" type="button" hidden>＋ Канал</button></div>
+      <div class="channel-bottom"><div class="profile-mini"><span id="my-avatar" class="avatar-badge">🙂</span><span id="workspace-me">—</span></div><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Канал</button></div></div>
     </aside>
     <section class="workspace-main">
       <header class="workspace-header">
@@ -144,6 +144,25 @@
     </div>
   </div>
 
+
+  <div id="profile-settings" class="overlay" hidden>
+    <form id="profile-settings-form" class="card profile-settings-card">
+      <div class="profile-settings-heading"><h1>Оформление профиля</h1><button id="profile-settings-close" class="ghost mini" type="button">✕</button></div>
+      <label>Аватар</label>
+      <div id="avatar-choices" class="avatar-choices">
+        <button type="button" data-avatar="🙂">🙂</button><button type="button" data-avatar="😎">😎</button><button type="button" data-avatar="🐱">🐱</button><button type="button" data-avatar="🐼">🐼</button><button type="button" data-avatar="🦊">🦊</button><button type="button" data-avatar="🐸">🐸</button><button type="button" data-avatar="👾">👾</button><button type="button" data-avatar="🚀">🚀</button><button type="button" data-avatar="🎮">🎮</button><button type="button" data-avatar="🌙">🌙</button><button type="button" data-avatar="⭐">⭐</button><button type="button" data-avatar="🔥">🔥</button>
+      </div>
+      <label for="profile-background">Фон профиля</label>
+      <select id="profile-background"><option value="midnight">Ночная синь</option><option value="ocean">Океан</option><option value="sunset">Закат</option><option value="forest">Лес</option><option value="violet">Фиолетовый</option><option value="rose">Розовый</option><option value="light">Светлый</option></select>
+      <label>Рамка аватара</label>
+      <div id="avatar-frame-choices" class="frame-choices"><button type="button" data-frame="none">Без рамки</button><button type="button" data-frame="gold">Золотая</button><button type="button" data-frame="neon">Неоновая</button><button type="button" data-frame="rainbow">Радужная</button></div>
+      <label for="chat-bubble-style">Пузырьки сообщений</label>
+      <select id="chat-bubble-style"><option value="dark">Тёмные</option><option value="light">Белые</option></select>
+      <div class="profile-preview" id="profile-preview"><span id="profile-preview-avatar" class="avatar-badge">🙂</span><strong id="profile-preview-name">Мой профиль</strong></div>
+      <p class="hint">Настройки сохраняются в аккаунте и применяются на других устройствах.</p>
+      <div class="row profile-settings-buttons"><button id="profile-settings-cancel" class="ghost" type="button">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </div>
 
   <div id="action-dialog" class="overlay" hidden>
     <form id="action-dialog-form" class="card action-dialog-card">
