@@ -739,18 +739,31 @@ async function ensureMic() {
         }
 
         const source = micAudioContext.createMediaStreamSource(micStream);
+        const highPass = micAudioContext.createBiquadFilter();
+        const presence = micAudioContext.createBiquadFilter();
         const gain = micAudioContext.createGain();
         const compressor = micAudioContext.createDynamicsCompressor();
         const destination = micAudioContext.createMediaStreamDestination();
 
-        gain.gain.value = 1.6;
+        // Remove low-frequency rumble and gently improve speech intelligibility.
+        highPass.type = 'highpass';
+        highPass.frequency.value = 100;
+        highPass.Q.value = 0.7;
+        presence.type = 'peaking';
+        presence.frequency.value = 2800;
+        presence.Q.value = 0.9;
+        presence.gain.value = 1.5;
+
+        gain.gain.value = 1.8;
         compressor.threshold.value = -18;
         compressor.knee.value = 20;
         compressor.ratio.value = 2.5;
-        compressor.attack.value = 0.003;
+        compressor.attack.value = 0.008;
         compressor.release.value = 0.25;
 
-        source.connect(gain);
+        source.connect(highPass);
+        highPass.connect(presence);
+        presence.connect(gain);
         gain.connect(compressor);
         compressor.connect(destination);
         micOutputStream = destination.stream;
