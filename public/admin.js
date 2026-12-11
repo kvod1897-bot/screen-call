@@ -72,12 +72,20 @@ function renderFirebaseUsers(){
     const row=document.createElement('article');row.className='user moderation-user';
     const main=document.createElement('div');main.className='user-main';
     const name=document.createElement('strong');name.textContent=user.nickname||user.email||'Без почты';main.append(name);
-    const details=document.createElement('div');details.className='user-details';details.textContent=(user.email||'Почта не указана')+' · '+(user.emailVerified?'почта подтверждена':'почта не подтверждена')+' · подтверждённых жалоб: '+(user.strikes||0)+' · создан: '+date(user.createdAt)+' · вход: '+date(user.lastSignInAt);
+    const activeBan=user.moderation?.ban && (!user.moderation.ban.until || user.moderation.ban.until>Date.now());
+    const details=document.createElement('div');details.className='user-details';
+    details.textContent=(user.email||'Почта не указана')+' · '+(user.emailVerified?'почта подтверждена':'почта не подтверждена')+' · подтверждённых жалоб: '+(user.strikes||0)+' · создан: '+date(user.createdAt)+' · вход: '+date(user.lastSignInAt);
     const actions=document.createElement('div');actions.className='user-flags';
-    const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан';ban.onclick=()=>moderate(user.uid,'ban');
+    if(activeBan){
+      const banState=document.createElement('span');banState.className='pill bad';
+      banState.textContent='ЗАБАНЕН'+(user.moderation.ban.until?' до '+date(user.moderation.ban.until):' навсегда');
+      actions.append(banState);
+      const unban=document.createElement('button');unban.className='button primary';unban.textContent='Разбанить';unban.onclick=()=>moderate(user.uid,'unban');actions.append(unban);
+    } else {
+      const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан';ban.onclick=()=>moderate(user.uid,'ban');actions.append(ban);
+    }
     const mute=document.createElement('button');mute.className='button';mute.textContent='Мут чата';mute.onclick=()=>moderate(user.uid,'mute');
-    actions.append(ban,mute);
-    if(user.moderation?.ban){const unban=document.createElement('button');unban.className='button subtle';unban.textContent='Снять бан';unban.onclick=()=>moderate(user.uid,'unban');actions.append(unban);}
+    actions.append(mute);
     if(user.moderation?.mute){const unmute=document.createElement('button');unmute.className='button subtle';unmute.textContent='Снять мут';unmute.onclick=()=>moderate(user.uid,'unmute');actions.append(unmute);}
     row.append(main,details,actions);root.append(row);
   }
@@ -129,7 +137,14 @@ async function moderate(uid,action,reportId='',presetHours=null){
     try{const result=await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();alert(result.moderation?.warning?.message||'Жалоба подтверждена.');}catch(error){alert(error.message);}return;
   }
   if(action==='unban'||action==='unmute'){
-    try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action})});await loadModerationData();alert('Ограничение снято.');}catch(error){alert(error.message);}return;
+    if(currentRole!=='admin'){alert('Снимать ограничения может только главный администратор.');return;}
+    const label=action==='unban'?'бан':'мут';
+    if(!confirm('Снять '+label+' с этого аккаунта?'))return;
+    try{
+      await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action})});
+      await loadModerationData();
+      alert(action==='unban'?'Бан снят. Пользователь сможет войти снова.':'Мут снят.');
+    }catch(error){alert(error.message);}return;
   }
   if(action==='dismiss'){
     if(!confirm('Отклонить жалобу без наказания? Она не увеличит счётчик.'))return;
