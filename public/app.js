@@ -120,6 +120,8 @@ const remoteStream = new MediaStream();
 
 let screenStream = null;
 let micStream = null;
+let micOutputStream = null;
+let micAudioContext = null;
 
 let micOn = false;
 let sharing = false;
@@ -591,7 +593,7 @@ async function applyLocalTracks() {
     : null;
 
   const mic = micOn
-    ? (micStream?.getAudioTracks()[0] ?? null)
+    ? ((micOutputStream || micStream)?.getAudioTracks()[0] ?? null)
     : null;
 
   try {
@@ -625,6 +627,44 @@ async function ensureMic() {
       audio: true,
       video: false,
     });
+
+    // Raise outgoing microphone level by about 5 dB. A compressor helps
+    // control peaks so louder speech is less likely to clip.
+    micOutputStream = micStream;
+
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        micAudioContext = new AudioContextClass();
+        if (micAudioContext.state === 'suspended') {
+          await micAudioContext.resume();
+        }
+
+        const source = micAudioContext.createMediaStreamSource(micStream);
+        const gain = micAudioContext.createGain();
+        const compressor = micAudioContext.createDynamicsCompressor();
+        const destination = micAudioContext.createMediaStreamDestination();
+
+        gain.gain.value = 1.8;
+        compressor.threshold.value = -8;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.003;
+        compressor.release.value = 0.25;
+
+        source.connect(gain);
+        gain.connect(compressor);
+        compressor.connect(destination);
+        micOutputStream = destination.stream;
+      }
+    } catch (audioError) {
+      console.warn('Не удалось усилить микрофон, используется исходный звук:', audioError);
+      micOutputStream = micStream;
+      if (micAudioContext) {
+        micAudioContext.close().catch(() => {});
+        micAudioContext = null;
+      }
+    }
 
     micStream.getAudioTracks()[0].addEventListener('ended', () => {
       micOn = false;
@@ -811,6 +851,12 @@ function localEnd(reason) {
   if (micStream) {
     micStream.getTracks().forEach((t) => t.stop());
     micStream = null;
+  }
+
+  micOutputStream = null;
+  if (micAudioContext) {
+    micAudioContext.close().catch(() => {});
+    micAudioContext = null;
   }
 
   micOn = false;
