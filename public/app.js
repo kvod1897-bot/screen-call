@@ -710,9 +710,21 @@ async function ensureMic() {
     // Start with the simplest Android WebView-compatible audio request.
     // Advanced constraints can make some Android devices reject the audio source.
     micStream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
       video: false,
     });
+
+    // Keep an Android foreground service alive during an active microphone call.
+    try {
+      const nativeCall = window.Capacitor?.Plugins?.CallForeground;
+      if (nativeCall?.start) await nativeCall.start();
+    } catch (serviceError) {
+      console.warn('Не удалось включить фоновый режим звонка:', serviceError);
+    }
 
     // Raise outgoing microphone level by about 5 dB. A compressor helps
     // control peaks so louder speech is less likely to clip.
@@ -731,10 +743,10 @@ async function ensureMic() {
         const compressor = micAudioContext.createDynamicsCompressor();
         const destination = micAudioContext.createMediaStreamDestination();
 
-        gain.gain.value = 2.4;
-        compressor.threshold.value = -8;
-        compressor.knee.value = 12;
-        compressor.ratio.value = 4;
+        gain.gain.value = 1.6;
+        compressor.threshold.value = -18;
+        compressor.knee.value = 20;
+        compressor.ratio.value = 2.5;
         compressor.attack.value = 0.003;
         compressor.release.value = 0.25;
 
@@ -923,6 +935,13 @@ function startCall(name) {
 }
 
 function localEnd(reason) {
+  try {
+    const nativeCall = window.Capacitor?.Plugins?.CallForeground;
+    if (nativeCall?.stop) nativeCall.stop();
+  } catch (serviceError) {
+    console.warn('Не удалось остановить фоновую службу звонка:', serviceError);
+  }
+
   teardownPc();
 
   remoteStream.getTracks().forEach((t) => {
