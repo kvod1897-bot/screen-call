@@ -24,6 +24,7 @@ const chatForm = $('chat-form');
 const chatInput = $('chat-input');
 const chatCloseBtn = $('chat-close');
 const chatNotificationsBtn = $('chat-notifications-btn');
+const notificationsSettingsBtn = $('notifications-settings-btn');
 const callStateEl = $('call-state');
 const overlay = $('overlay');
 const loginError = $('login-error');
@@ -1848,7 +1849,8 @@ chatCloseBtn.addEventListener('click', () => {
   chatPanel.hidden = true;
 });
 
-chatNotificationsBtn.addEventListener('click', enableNotifications);
+chatNotificationsBtn?.addEventListener('click', enableNotifications);
+notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 workspaceClose.addEventListener('click',closeWorkspace);
