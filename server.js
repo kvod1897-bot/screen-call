@@ -77,7 +77,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-app.get('/admin/api/overview', requireAdmin, (_req, res) => {
+app.get('/admin/api/overview', requireAdmin, async (_req, res) => {
   const users = [...registry.entries()].filter(([, user]) => !!user.ownerUid).map(([nickname, user]) => ({
     nickname,
     online: !!user.socketId,
@@ -90,12 +90,25 @@ app.get('/admin/api/overview', requireAdmin, (_req, res) => {
     inCall: !!(user.socketId && io.sockets.sockets.get(user.socketId)?.data.room),
     inGroupVoice: !!(user.socketId && io.sockets.sockets.get(user.socketId)?.data.groupVoice)
   })).sort((a, b) => Number(b.online) - Number(a.online) || a.nickname.localeCompare(b.nickname, 'ru'));
+  let registeredAccounts = users.length;
+  if (firebaseAdminAuth) {
+    try {
+      registeredAccounts = 0;
+      let token;
+      do {
+        const page = await firebaseAdminAuth.listUsers(1000, token);
+        registeredAccounts += page.users.length;
+        token = page.pageToken;
+      } while (token && registeredAccounts < 20000);
+    } catch { registeredAccounts = users.length; }
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     generatedAt: Date.now(),
     role: _req.adminRole,
     users,
     stats: {
+      registeredAccounts,
       totalUsers: users.length,
       onlineUsers: users.filter(user => user.online).length,
       activeCalls: rooms.size,
@@ -132,6 +145,7 @@ app.get('/admin/api/build-status', requireAdmin, async (_req, res) => {
 });
 
 app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
+  if (_req.adminRole !== 'admin') return res.status(403).json({ error: 'Список всех аккаунтов доступен только главному администратору.' });
   try {
     if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён. Добавь FIREBASE_SERVICE_ACCOUNT_JSON в Render Environment.' });
     const users = [];
