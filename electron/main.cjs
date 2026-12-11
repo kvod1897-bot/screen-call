@@ -1,4 +1,8 @@
-const { app, BrowserWindow, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, Tray, Menu, nativeImage } = require('electron');
+
+let tray = null;
+let mainWindow = null;
+let isQuitting = false;
 
 const APP_URL = 'https://screen-call.onrender.com';
 const LOAD_TIMEOUT_MS = 25000;
@@ -50,6 +54,8 @@ function createWindow() {
     }
   });
 
+  mainWindow = win;
+
   let loadTimer = setTimeout(() => {
     showLoadError(win, 'Сайт слишком долго отвечает. Проверь интернет и попробуй ещё раз.');
   }, LOAD_TIMEOUT_MS);
@@ -71,8 +77,16 @@ function createWindow() {
     if (!win.isVisible()) win.show();
   });
 
+  win.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
   win.on('closed', () => {
     if (loadTimer) clearTimeout(loadTimer);
+    if (mainWindow === win) mainWindow = null;
   });
 
   win.loadURL(APP_URL).catch((error) => {
@@ -90,6 +104,15 @@ function createWindow() {
 
 app.whenReady().then(() => {
   app.setName('Screen Call');
+  const trayIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2Ij48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSI0IiBmaWxsPSIjNjM3N2ZmIi8+PHBhdGggZD0iTTQgNmg4djRINGoiIGZpbGw9IndoaXRlIi8+PC9zdmc+');
+  tray = new Tray(trayIcon);
+  tray.setToolTip('Screen Call — уведомления работают в фоне');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Открыть Screen Call', click: () => { if (!mainWindow || mainWindow.isDestroyed()) createWindow(); else { mainWindow.show(); mainWindow.focus(); } } },
+    { type: 'separator' },
+    { label: 'Выйти полностью', click: () => { isQuitting = true; app.quit(); } }
+  ]));
+  tray.on('double-click', () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } });
 
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback) => {
@@ -151,8 +174,8 @@ app.whenReady().then(() => {
   });
 });
 
+app.on('before-quit', () => { isQuitting = true; });
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  // Окно закрывается в трей, чтобы Socket.IO и уведомления продолжали работать.
 });
