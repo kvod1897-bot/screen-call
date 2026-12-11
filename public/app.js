@@ -60,6 +60,58 @@ const groupMicBtn = $('group-mic-btn');
 const dmHomeBtn = $('dm-home');
 const workspaceMe = $('workspace-me');
 const groupAudioBox = $('group-audio');
+
+/* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
+const actionDialog = $('action-dialog');
+const actionDialogForm = $('action-dialog-form');
+const actionDialogTitle = $('action-dialog-title');
+const actionDialogLabel = $('action-dialog-label');
+const actionDialogInput = $('action-dialog-input');
+const actionDialogDetailsWrap = $('action-dialog-details-wrap');
+const actionDialogDetails = $('action-dialog-details');
+const actionDialogCancel = $('action-dialog-cancel');
+let actionDialogSubmit = null;
+
+function showActionDialog(options = {}) {
+  if (!actionDialog || !actionDialogForm) return;
+  actionDialogTitle.textContent = options.title || 'Введите данные';
+  actionDialogLabel.textContent = options.label || 'Название';
+  actionDialogInput.placeholder = options.placeholder || '';
+  actionDialogInput.value = '';
+  actionDialogInput.maxLength = options.maxLength || 80;
+  actionDialogDetailsWrap.hidden = !options.details;
+  actionDialogDetails.value = '';
+  actionDialog.querySelector('#action-dialog-submit').textContent = options.submitText || 'Готово';
+  actionDialogSubmit = typeof options.onSubmit === 'function' ? options.onSubmit : null;
+  actionDialog.hidden = false;
+  requestAnimationFrame(() => actionDialogInput.focus());
+}
+
+function closeActionDialog() {
+  if (!actionDialog) return;
+  actionDialog.hidden = true;
+  actionDialogSubmit = null;
+}
+
+actionDialogCancel?.addEventListener('click', closeActionDialog);
+actionDialog?.addEventListener('click', (event) => {
+  if (event.target === actionDialog) closeActionDialog();
+});
+actionDialogForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const value = actionDialogInput.value.trim();
+  if (!value) {
+    actionDialogInput.focus();
+    return;
+  }
+  const callback = actionDialogSubmit;
+  const details = actionDialogDetails.value.trim();
+  closeActionDialog();
+  callback?.(value, details);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && actionDialog && !actionDialog.hidden) closeActionDialog();
+});
 let groups = [];
 let workspaceMode = 'dm';
 let activeGroupId = null;
@@ -1400,10 +1452,15 @@ function renderFriends() {
     reportB.textContent = '⚑';
     reportB.title = 'Пожаловаться';
     reportB.onclick = () => {
-      const reason = prompt('Причина жалобы (например: оскорбления, спам, неподобающее поведение):');
-      if (!reason?.trim()) return;
-      const details = prompt('Дополнительные подробности (необязательно):') || '';
-      socket.emit('report-user', { nickname: f.name, reason: reason.trim(), details });
+      showActionDialog({
+        title: 'Пожаловаться на ' + f.name,
+        label: 'Причина жалобы',
+        placeholder: 'Например: оскорбления, спам, неподобающее поведение',
+        maxLength: 120,
+        details: true,
+        submitText: 'Отправить жалобу',
+        onSubmit: (reason, details) => socket.emit('report-user', { nickname: f.name, reason, details })
+      });
     };
 
     const delB = document.createElement('button');
@@ -1781,16 +1838,37 @@ dmHomeBtn.addEventListener('click',()=>{
   workspaceChatForm.querySelector('button').disabled=true;leaveGroupCallBtn.hidden=true;
   renderWorkspaceNav();workspaceMessagesData=[];renderWorkspaceMessages();
 });
-createGroupBtn.addEventListener('click',()=>{
-  const name=prompt('Название группы:');if(name?.trim())socket.emit('group-create',{name:name.trim()});
+createGroupBtn.addEventListener('click', () => {
+  showActionDialog({
+    title: 'Создать группу',
+    label: 'Название группы',
+    placeholder: 'Например: Друзья',
+    maxLength: 40,
+    submitText: 'Создать группу',
+    onSubmit: (name) => socket.emit('group-create', { name })
+  });
 });
-inviteGroupBtn.addEventListener('click',()=>{
-  const nickname=prompt('Ник друга для добавления:');if(nickname?.trim()&&activeGroupId)socket.emit('group-invite',{groupId:activeGroupId,nickname:nickname.trim()});
+inviteGroupBtn.addEventListener('click', () => {
+  if (!activeGroupId) return;
+  showActionDialog({
+    title: 'Добавить участника',
+    label: 'Ник друга',
+    placeholder: 'Введи ник друга',
+    maxLength: 20,
+    submitText: 'Добавить',
+    onSubmit: (nickname) => socket.emit('group-invite', { groupId: activeGroupId, nickname })
+  });
 });
-createChannelBtn.addEventListener('click',()=>{
-  if(!activeGroupId)return;const name=prompt('Название канала:');if(!name?.trim())return;
-  const type=confirm('Создать голосовой канал? Нажми OK для голосового, Отмена для текстового.')?'voice':'text';
-  socket.emit('group-channel-create',{groupId:activeGroupId,name:name.trim(),type});
+createChannelBtn.addEventListener('click', () => {
+  if (!activeGroupId) return;
+  showActionDialog({
+    title: 'Создать канал',
+    label: 'Название канала',
+    placeholder: 'Например: новости',
+    maxLength: 24,
+    submitText: 'Создать текстовый канал',
+    onSubmit: (name) => socket.emit('group-channel-create', { groupId: activeGroupId, name, type: 'text' })
+  });
 });
 workspaceChatForm.addEventListener('submit',e=>{
   e.preventDefault();const text=workspaceChatInput.value.trim();if(!text)return;
