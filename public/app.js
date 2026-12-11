@@ -1260,6 +1260,10 @@ socket.on('registered', ({ nickname, friends: list }) => {
 
 socket.on('register-error', (msg) => {
   showAuthError(msg);
+  if (String(msg).includes('уже занят')) {
+    localStorage.removeItem('sc-nick');
+    $('nick-field').hidden = false;
+  }
   overlay.hidden = false;
 });
 
@@ -1303,6 +1307,17 @@ socket.on('disconnect', () => {
   if (call.active) {
     localEnd('Связь потеряна');
   }
+});
+
+socket.on('connect_error', (error) => {
+  console.warn('Socket authentication failed:', error.message);
+  setStatus('не удалось войти', 'bad');
+  overlay.hidden = false;
+  showAuthError(
+    error.message === 'Сначала подтверди почту'
+      ? 'Сначала подтверди почту по ссылке из письма.'
+      : 'Не удалось подключиться к аккаунту. Проверь настройки Firebase и попробуй снова.'
+  );
 });
 
 socket.on('connect', () => {
