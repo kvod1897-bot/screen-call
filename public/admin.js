@@ -89,7 +89,7 @@ function renderReports(){
     const title=document.createElement('div');title.className='report-title';
     const target=document.createElement('strong');target.textContent=report.targetNickname+' — '+report.reason;
     const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='needs_admin'?'Передана главному':report.status==='actioned'?'Приняты меры':report.status==='dismissed'?'Закрыта':'Рассмотрена';title.append(target,state);
-    const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб: '+(targetAccount?.strikes||0)+' · '+date(report.createdAt)+(report.details?' · Дополнительно: '+report.details:'');
+    const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб: '+(report.strikes ?? targetAccount?.strikes ?? 0)+' · '+date(report.createdAt)+(report.details?' · Дополнительно: '+report.details:'');
     if(report.chatExcerpt?.length){
       const chat=document.createElement('details');chat.className='report-chat';
       const summary=document.createElement('summary');summary.textContent='Контекст переписки из жалобы ('+report.chatExcerpt.length+' сообщений)';chat.append(summary);
