@@ -500,16 +500,30 @@ const cleanNick = (s) =>
 
 const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾','🚀','🎮','🌙','⭐','🔥']);
 const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light']);
-const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow']);
+const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow','diamond','orbit','flame','discord']);
+const PROFILE_IMAGE_RE = /^data:image\/(png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+function cleanProfileImage(value, maxLength = 230000) {
+  return typeof value === 'string' && value.length <= maxLength && PROFILE_IMAGE_RE.test(value) ? value : '';
+}
 function sanitizeProfile(value = {}) {
-  return { avatar: PROFILE_AVATARS.has(value.avatar) ? value.avatar : (typeof value.avatar === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.avatar) && value.avatar.length <= 140000 ? value.avatar : '🙂'), background: PROFILE_BACKGROUNDS.has(value.background) ? value.background : 'midnight', frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none', bubbles: value.bubbles === 'light' ? 'light' : 'dark' };
+  const avatar = PROFILE_AVATARS.has(value.avatar) ? value.avatar : cleanProfileImage(value.avatar) || '🙂';
+  const background = PROFILE_BACKGROUNDS.has(value.background) ? value.background : cleanProfileImage(value.background) || 'midnight';
+  const appBackground = cleanProfileImage(value.appBackground);
+  return {
+    avatar,
+    background,
+    frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none',
+    bubbles: value.bubbles === 'light' ? 'light' : 'dark',
+    appTheme: value.appTheme === 'light' ? 'light' : 'dark',
+    appBackground
+  };
 }
 
 function getUser(nick) {
   let u = registry.get(nick);
 
   if (!u) {
-    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null, profile: { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark' } };
+    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null, profile: { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' } };
     registry.set(nick, u);
   }
 
