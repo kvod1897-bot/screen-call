@@ -3,6 +3,7 @@ import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 
@@ -29,6 +30,78 @@ app.use(express.static(PUBLIC, {
     }
   },
 }));
+
+
+function requireAdmin(req, res, next) {
+  const expected = process.env.ADMIN_DASHBOARD_PASSWORD || '';
+  if (!expected) return res.status(503).json({ error: 'Панель не настроена: добавь ADMIN_DASHBOARD_PASSWORD в Render Environment.' });
+  const header = String(req.headers.authorization || '');
+  const match = header.match(/^Basic\\s+(.+)$/i);
+  if (!match) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Нужен пароль администратора.' });
+  let decoded = '';
+  try { decoded = Buffer.from(match[1], 'base64').toString('utf8'); } catch {}
+  const split = decoded.indexOf(':');
+  const username = split >= 0 ? decoded.slice(0, split) : '';
+  const password = split >= 0 ? decoded.slice(split + 1) : '';
+  const a = Buffer.from(password);
+  const b = Buffer.from(expected);
+  const validPassword = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (username !== 'admin' || !validPassword) return res.status(401).set('WWW-Authenticate', 'Basic realm="Screen Call Admin", charset="UTF-8"').json({ error: 'Неверный пароль.' });
+  next();
+}
+
+app.get('/admin/api/overview', requireAdmin, (_req, res) => {
+  const users = [...registry.entries()].map(([nickname, user]) => ({
+    nickname,
+    online: !!user.socketId,
+    lastSeen: user.lastSeen || null,
+    friends: [...user.friends].sort((a, b) => a.localeCompare(b, 'ru')).map(name => ({
+      nickname: name,
+      online: !!registry.get(name)?.socketId
+    })),
+    groups: [...groups.values()].filter(group => group.members.includes(nickname)).map(group => group.name),
+    inCall: !!(user.socketId && io.sockets.sockets.get(user.socketId)?.data.room),
+    inGroupVoice: !!(user.socketId && io.sockets.sockets.get(user.socketId)?.data.groupVoice)
+  })).sort((a, b) => Number(b.online) - Number(a.online) || a.nickname.localeCompare(b.nickname, 'ru'));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    generatedAt: Date.now(),
+    users,
+    stats: {
+      totalUsers: users.length,
+      onlineUsers: users.filter(user => user.online).length,
+      activeCalls: rooms.size,
+      pendingCalls: pendingCalls.size,
+      groups: groups.size,
+      activeGroupVoiceRooms: groupVoiceRooms.size
+    }
+  });
+});
+
+app.get('/admin/api/build-status', requireAdmin, async (_req, res) => {
+  try {
+    const response = await fetch('https://api.github.com/repos/kvod1897-bot/screen-call/actions/runs?per_page=5', {
+      headers: { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Screen-Call-Admin' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error('GitHub API HTTP ' + response.status);
+    const data = await response.json();
+    const runs = (data.workflow_runs || []).map(run => ({
+      name: run.name,
+      status: run.status,
+      conclusion: run.conclusion,
+      branch: run.head_branch,
+      commit: run.head_sha?.slice(0, 7),
+      title: run.display_title,
+      updatedAt: run.updated_at,
+      url: run.html_url
+    }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ runs });
+  } catch (error) {
+    res.status(502).json({ error: 'Не удалось получить статус сборки GitHub: ' + error.message });
+  }
+});
 
 app.get('/healthz', (_req, res) => res.send('ok'));
 
@@ -144,7 +217,7 @@ function getUser(nick) {
   let u = registry.get(nick);
 
   if (!u) {
-    u = { friends: new Set(), socketId: null, ownerUid: null };
+    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null };
     registry.set(nick, u);
   }
 
@@ -320,6 +393,7 @@ io.on('connection', (socket) => {
     const u = registry.get(nick);
     if (u && u.socketId === socket.id) {
       u.socketId = null;
+      u.lastSeen = Date.now();
       notifyFriends(nick, false);
     }
   }
@@ -395,6 +469,7 @@ io.on('connection', (socket) => {
     }
 
     user.socketId = socket.id;
+    user.lastSeen = null;
     socket.data.nickname = nick;
 
     socket.emit('registered', {
