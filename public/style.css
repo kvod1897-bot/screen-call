@@ -92,3 +92,13 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   .layout { grid-template-columns: 1fr; }
   .stage { min-height: 260px; }
 }
+
+.auth-tabs { display: flex; gap: 8px; }
+.auth-tabs button { flex: 1; }
+.card label { color: var(--muted); font-size: 13px; }
+.card input[type="email"], .card input[type="password"], .card input[type="text"], .card input:not([type]) {
+  width: 100%; min-width: 0; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #0d131d; color: var(--text); font: inherit;
+}
+.card input:focus { outline: 2px solid rgba(79,140,255,.35); border-color: var(--accent); }
+#nick-field[hidden] { display: none; }
