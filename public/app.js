@@ -271,17 +271,12 @@ function showNotification(title, body, tag = 'screen-call') {
 }
 
 async function enableNotifications() {
-  if (!('Notification' in window)) {
-    toast('Уведомления не поддерживаются этим приложением');
-    return;
-  }
   try {
-    const permission = await Notification.requestPermission();
-    toast(permission === 'granted'
-      ? 'Уведомления включены'
-      : 'Разреши уведомления в настройках браузера');
-  } catch (e) {
-    toast('Не удалось включить уведомления');
+    if (!window.ScreenCallAuth?.enablePushNotifications) throw new Error('Модуль уведомлений ещё загружается. Обнови приложение.');
+    await window.ScreenCallAuth.enablePushNotifications();
+    toast('Push-уведомления включены на этом устройстве');
+  } catch (error) {
+    toast(error.message || 'Не удалось включить уведомления');
   }
 }
 
