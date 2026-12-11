@@ -731,7 +731,7 @@ async function ensureMic() {
         const compressor = micAudioContext.createDynamicsCompressor();
         const destination = micAudioContext.createMediaStreamDestination();
 
-        gain.gain.value = 1.8;
+        gain.gain.value = 2.4;
         compressor.threshold.value = -8;
         compressor.knee.value = 12;
         compressor.ratio.value = 4;
