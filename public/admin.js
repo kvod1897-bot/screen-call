@@ -98,12 +98,13 @@ function renderReports(){
     }
     const actions=document.createElement('div');actions.className='user-flags';
     if(report.status==='pending'){
+      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть без наказания';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
       if(currentRole==='junior'){
         const review=document.createElement('button');review.className='button primary';review.textContent='Передать главному админу';review.onclick=()=>moderate(report.targetUid,'review-report',report.id);
+        actions.append(review,dismiss);
+      } else {
+        const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить нарушение';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);actions.append(confirmReport,dismiss);
       }
-      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть без наказания';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
-      if(currentRole==='junior')actions.append(review,dismiss);
-      else {const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить нарушение';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);actions.append(confirmReport,dismiss);}
     } else if(report.status==='needs_admin' && currentRole==='admin'){
       const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить нарушение и применить правило';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);
       const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть без наказания';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
