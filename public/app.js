@@ -352,6 +352,8 @@ function renderWorkspaceNav() {
   }
   createChannelBtn.hidden=!(group&&group.owner===me);
   inviteGroupBtn.hidden=!(group&&group.owner===me);
+  leaveGroupCallBtn.hidden=!groupVoice;
+  groupMicBtn.hidden=!groupVoice;
 }
 
 function openGroup(groupId) {
