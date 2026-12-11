@@ -67,7 +67,7 @@ function renderFirebaseUsers(){
     const row=document.createElement('article');row.className='user moderation-user';
     const main=document.createElement('div');main.className='user-main';
     const name=document.createElement('strong');name.textContent=user.nickname||user.email||'Без почты';main.append(name);
-    const details=document.createElement('div');details.className='user-details';details.textContent=(user.email||'Почта не указана')+' · '+(user.emailVerified?'почта подтверждена':'почта не подтверждена')+' · создан: '+date(user.createdAt)+' · вход: '+date(user.lastSignInAt);
+    const details=document.createElement('div');details.className='user-details';details.textContent=(user.email||'Почта не указана')+' · '+(user.emailVerified?'почта подтверждена':'почта не подтверждена')+' · подтверждённых жалоб: '+(user.strikes||0)+' · создан: '+date(user.createdAt)+' · вход: '+date(user.lastSignInAt);
     const actions=document.createElement('div');actions.className='user-flags';
     const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан';ban.onclick=()=>moderate(user.uid,'ban');
     const mute=document.createElement('button');mute.className='button';mute.textContent='Мут чата';mute.onclick=()=>moderate(user.uid,'mute');
@@ -86,24 +86,32 @@ function renderReports(){
     const card=document.createElement('article');card.className='report-card';
     const title=document.createElement('div');title.className='report-title';
     const target=document.createElement('strong');target.textContent=report.targetNickname+' — '+report.reason;
-    const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='actioned'?'Приняты меры':'Рассмотрена';title.append(target,state);
-    const details=document.createElement('div');details.className='user-details';details.textContent='От: '+report.reporterNickname+' · '+date(report.createdAt)+(report.details?' · '+report.details:'');
+    const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='actioned'?'Приняты меры':report.status==='dismissed'?'Отклонена':'Рассмотрена';title.append(target,state);
+    const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб у аккаунта: '+(targetAccount?.strikes||0)+' · '+date(report.createdAt)+(report.details?' · '+report.details:'');
     const actions=document.createElement('div');actions.className='user-flags';
-    const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан 24 ч';ban.onclick=()=>moderate(report.targetUid,'ban',report.id,24);
-    const mute=document.createElement('button');mute.className='button';mute.textContent='Мут 24 ч';mute.onclick=()=>moderate(report.targetUid,'mute',report.id,24);
-    const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть жалобу';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
-    actions.append(ban,mute,dismiss);card.append(title,details,actions);root.append(card);
+    if(report.status==='pending'){
+      const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить жалобу';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);
+      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Отклонить жалобу';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
+      actions.append(confirmReport,dismiss);
+    } else if(report.moderationResult?.message) {
+      const result=document.createElement('span');result.className='pill '+(report.moderationResult.strikes>=3?'bad':'warn');result.textContent=report.moderationResult.message;actions.append(result);
+    }
+    card.append(title,details,actions);root.append(card);
   }
 }
 async function moderate(uid,action,reportId='',presetHours=null){
-  const labels={ban:'Бан',mute:'Мут чата'};
+  if(action==='confirm-report'){
+    if(!confirm('Подтвердить жалобу? Счётчик нарушений увеличится. При 1-й и 2-й жалобе пользователь получит предупреждение, с 3-й — автоматический бан.'))return;
+    try{const result=await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();alert(result.moderation?.warning?.message||'Жалоба подтверждена.');}catch(error){alert(error.message);}return;
+  }
   if(action==='unban'||action==='unmute'){
     try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action})});await loadModerationData();alert('Ограничение снято.');}catch(error){alert(error.message);}return;
   }
   if(action==='dismiss'){
-    if(!confirm('Отметить жалобу как рассмотренную?'))return;
+    if(!confirm('Отклонить жалобу без наказания? Она не увеличит счётчик.'))return;
     try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();}catch(error){alert(error.message);}return;
   }
+  const labels={ban:'Бан',mute:'Мут чата'};
   const hours=presetHours===null?Number(prompt('Срок в часах. 0 — навсегда. Например: 24',action==='ban'?'24':'1')):presetHours;
   if(!Number.isFinite(hours)||hours<0||hours>8760)return;
   const reason=prompt('Причина наказания:',labels[action]+' за нарушение правил');
