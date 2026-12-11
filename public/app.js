@@ -1240,7 +1240,11 @@ function refresh() {
   updateUi();
 }
 
-socket.on('registered', ({ nickname, friends: list }) => {
+socket.on('registered', ({ nickname, friends: list, callRestored }) => {
+  if (call.active && !callRestored) {
+    localEnd('Не удалось восстановить звонок');
+  }
+
   me = nickname;
 
   localStorage.setItem('sc-nick', me);
@@ -1302,11 +1306,9 @@ socket.on('kicked', () => {
 /* ================= переподключение ================= */
 
 socket.on('disconnect', () => {
-  setStatus('переподключаюсь…', 'warn');
-
-  if (call.active) {
-    localEnd('Связь потеряна');
-  }
+  setStatus(call.active ? 'восстанавливаем звонок…' : 'переподключаюсь…', 'warn');
+  // Не завершаем звонок из-за краткого обрыва Socket.IO.
+  // Сервер удерживает комнату ограниченное время и восстановит участника.
 });
 
 socket.on('connect_error', (error) => {
