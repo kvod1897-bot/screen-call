@@ -121,6 +121,8 @@ const registry = new Map();
 const pendingCalls = new Map();
 const rooms = new Map();
 const conversations = new Map();
+const groups = new Map();
+const groupVoiceRooms = new Map();
 // Временное хранение звонков при коротком обрыве соединения.
 const disconnectedSessions = new Map();
 const RECONNECT_GRACE_MS = 30000;
@@ -168,9 +170,10 @@ function getUser(nick) {
     }
 
     for (const [key, list] of Object.entries(raw._messages || {})) {
-      if (Array.isArray(list)) {
-        conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
-      }
+      if (Array.isArray(list)) conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
+    }
+    for (const [id, group] of Object.entries(raw._groups || {})) {
+      if (group && Array.isArray(group.members) && Array.isArray(group.channels)) groups.set(id, group);
     }
 
     console.log(`  профилей в базе: ${registry.size}`);
@@ -194,6 +197,7 @@ function save() {
     }
 
     out._messages = Object.fromEntries(conversations);
+    out._groups = Object.fromEntries(groups);
     fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
   }, 300);
 }
@@ -405,6 +409,78 @@ io.on('connection', (socket) => {
     }
 
     notifyFriends(nick, true);
+  });
+
+  /* --- Discord-like groups and channels --- */
+  function groupView(group) {
+    return { id: group.id, name: group.name, owner: group.owner, members: group.members, channels: group.channels };
+  }
+  function sendGroups(nick) {
+    const target = registry.get(nick)?.socketId;
+    if (!target) return;
+    io.to(target).emit('groups-list', [...groups.values()].filter(g => g.members.includes(nick)).map(groupView));
+  }
+  socket.on('groups-list', () => { if (socket.data.nickname) sendGroups(socket.data.nickname); });
+  socket.on('group-create', payload => {
+    const nick = socket.data.nickname, name = String(payload?.name || '').trim().slice(0, 40);
+    if (!nick || !name) return;
+    const id = 'g_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    const group = { id, name, owner: nick, members: [nick], channels: [{id:'general',name:'общий',type:'text'},{id:'voice',name:'Голосовой',type:'voice'}], messages: {} };
+    groups.set(id, group); save(); sendGroups(nick); socket.emit('group-created', { group: groupView(group) });
+  });
+  socket.on('group-invite', payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), target = cleanNick(payload?.nickname);
+    if (!nick || !group || group.owner !== nick || !target || target === nick) return;
+    if (!registry.get(nick)?.friends.has(target)) return socket.emit('toast', 'Добавить можно только друга');
+    if (!group.members.includes(target)) group.members.push(target);
+    save(); sendGroups(nick); sendGroups(target);
+    const targetId = registry.get(target)?.socketId; if (targetId) io.to(targetId).emit('toast', 'Тебя добавили в группу «' + group.name + '»');
+  });
+  socket.on('group-channel-create', payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || ''));
+    const name = String(payload?.name || '').trim().replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 24);
+    const type = payload?.type === 'voice' ? 'voice' : 'text';
+    if (!nick || !group || group.owner !== nick || !name) return;
+    if (group.channels.some(c => c.name.toLowerCase() === name.toLowerCase())) return socket.emit('toast', 'Такой канал уже есть');
+    group.channels.push({ id: 'c_' + Date.now().toString(36), name, type }); save();
+    for (const member of group.members) sendGroups(member);
+  });
+  socket.on('group-chat-history', payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || '');
+    if (!nick || !group?.members.includes(nick) || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
+    socket.emit('group-chat-history', { groupId: group.id, channelId, messages: (group.messages[channelId] || []).slice(-MAX_MESSAGES_PER_CHAT) });
+  });
+  socket.on('group-chat-send', payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || ''), body = String(payload?.text || '').trim().slice(0, 2000);
+    if (!nick || !group?.members.includes(nick) || !body || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
+    const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, at: Date.now() };
+    group.messages[channelId] ||= []; group.messages[channelId].push(message); group.messages[channelId] = group.messages[channelId].slice(-MAX_MESSAGES_PER_CHAT); save();
+    for (const member of group.members) { const target = registry.get(member)?.socketId; if (target) io.to(target).emit('group-chat-message', { groupId: group.id, channelId, message }); }
+  });
+  /* --- Group voice mesh signalling --- */
+  function removeGroupVoice(sock, groupId, channelId) {
+    const key = groupId + ':' + channelId, peers = groupVoiceRooms.get(key); if (!peers) return;
+    peers.delete(sock.id); sock.leave('gv:' + key); sock.to('gv:' + key).emit('group-voice-peer-left', { peerId: sock.id });
+    if (!peers.size) groupVoiceRooms.delete(key);
+  }
+  socket.on('group-voice-join', payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || '');
+    if (!nick || !group?.members.includes(nick) || !group.channels.some(c => c.id === channelId && c.type === 'voice')) return;
+    if (socket.data.groupVoice) removeGroupVoice(socket, socket.data.groupVoice.groupId, socket.data.groupVoice.channelId);
+    const key = group.id + ':' + channelId, peers = groupVoiceRooms.get(key) || new Set();
+    const list = [...peers].map(id => ({ id, nickname: io.sockets.sockets.get(id)?.data.nickname || 'Участник' }));
+    peers.add(socket.id); groupVoiceRooms.set(key, peers); socket.join('gv:' + key); socket.data.groupVoice = { groupId: group.id, channelId };
+    socket.emit('group-voice-peers', { groupId: group.id, channelId, peers: list });
+    socket.to('gv:' + key).emit('group-voice-peer-joined', { id: socket.id, nickname: nick });
+  });
+  socket.on('group-voice-signal', payload => {
+    const room = socket.data.groupVoice; if (!room || !payload?.to || !payload?.data) return;
+    const peers = groupVoiceRooms.get(room.groupId + ':' + room.channelId); if (!peers?.has(socket.id) || !peers.has(payload.to)) return;
+    io.to(payload.to).emit('group-voice-signal', { from: socket.id, data: payload.data });
+  });
+  socket.on('group-voice-leave', () => {
+    const room = socket.data.groupVoice; if (!room) return;
+    removeGroupVoice(socket, room.groupId, room.channelId); socket.data.groupVoice = null;
   });
 
   /* --- друзья --- */
@@ -656,7 +732,10 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('disconnect', detach);
+  socket.on('disconnect', () => {
+    if (socket.data.groupVoice) { const r = socket.data.groupVoice; removeGroupVoice(socket, r.groupId, r.channelId); socket.data.groupVoice = null; }
+    detach();
+  });
 });
 
 /* ================= запуск ================= */
