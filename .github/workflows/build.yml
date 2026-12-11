@@ -220,6 +220,29 @@ jobs:
           print("Android microphone permissions and foreground call service configured.")
           PY
 
+      - name: Configure Firebase Cloud Messaging for Android
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "Missing GitHub secret GOOGLE_SERVICES_JSON_BASE64 (base64-encoded google-services.json)." >&2
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle")
+          text = root.read_text(encoding="utf-8")
+          if "com.google.gms:google-services" not in text:
+              text = text.replace("dependencies {", "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
+          root.write_text(text, encoding="utf-8")
+          app = Path("android/app/build.gradle")
+          text = app.read_text(encoding="utf-8")
+          if "com.google.gms.google-services" not in text:
+              text = text.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services'", 1)
+          app.write_text(text, encoding="utf-8")
+          PY
+
       - name: Sync Android project
         run: npx cap sync android
       - name: Build APK
