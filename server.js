@@ -23,6 +23,9 @@ app.use(express.static(PUBLIC, {
   setHeaders(res, file) {
     if (file.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-store');
+    } else if (file.endsWith('.js') || file.endsWith('.css')) {
+      // После обновления сайта браузер проверяет свежие версии скриптов и стилей.
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     }
   },
 }));
@@ -118,6 +121,9 @@ const registry = new Map();
 const pendingCalls = new Map();
 const rooms = new Map();
 const conversations = new Map();
+// Временное хранение звонков при коротком обрыве соединения.
+const disconnectedSessions = new Map();
+const RECONNECT_GRACE_MS = 30000;
 const MAX_MESSAGES_PER_CHAT = 150;
 
 function chatKey(a, b) {
@@ -280,16 +286,34 @@ io.on('connection', (socket) => {
 
   function detach() {
     const nick = socket.data.nickname;
-
-    leaveRoom();
-
     if (!nick) return;
 
+    const room = socket.data.room;
+    const uid = socket.data.firebaseUid;
     socket.data.nickname = null;
-    cancelCallsOf(nick);
+
+    // Если участник был в звонке, сохраняем комнату на 30 секунд.
+    if (room && uid) {
+      const previous = disconnectedSessions.get(uid);
+      if (previous) clearTimeout(previous.timer);
+
+      disconnectedSessions.set(uid, {
+        nick,
+        room,
+        oldSocketId: socket.id,
+        timer: setTimeout(() => {
+          const current = disconnectedSessions.get(uid);
+          if (!current || current.oldSocketId !== socket.id) return;
+          disconnectedSessions.delete(uid);
+          leaveRoom();
+          cancelCallsOf(nick);
+        }, RECONNECT_GRACE_MS),
+      });
+    } else {
+      cancelCallsOf(nick);
+    }
 
     const u = registry.get(nick);
-
     if (u && u.socketId === socket.id) {
       u.socketId = null;
       notifyFriends(nick, false);
@@ -339,6 +363,23 @@ io.on('connection', (socket) => {
     user.ownerUid = uid;
     save();
 
+    // Восстанавливаем комнату звонка после краткого разрыва Socket.IO.
+    let restoredRoom = null;
+    const savedSession = disconnectedSessions.get(uid);
+    if (savedSession && savedSession.nick === nick) {
+      clearTimeout(savedSession.timer);
+      disconnectedSessions.delete(uid);
+
+      const peers = rooms.get(savedSession.room);
+      if (peers && peers.has(savedSession.oldSocketId)) {
+        peers.delete(savedSession.oldSocketId);
+        peers.add(socket.id);
+        restoredRoom = savedSession.room;
+        socket.join(restoredRoom);
+        socket.data.room = restoredRoom;
+      }
+    }
+
     if (user.socketId && user.socketId !== socket.id) {
       const old = io.sockets.sockets.get(user.socketId);
 
@@ -355,7 +396,13 @@ io.on('connection', (socket) => {
     socket.emit('registered', {
       nickname: nick,
       friends: friendList(nick),
+      callRestored: !!restoredRoom,
     });
+
+    if (restoredRoom) {
+      socket.emit('call-restored', { roomId: restoredRoom });
+      socket.to(restoredRoom).emit('peer-reconnected', { nickname: nick });
+    }
 
     notifyFriends(nick, true);
   });
