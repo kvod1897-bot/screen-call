@@ -67,6 +67,8 @@ const profileSettingsOpen = $('profile-settings-open');
 const profileSettingsClose = $('profile-settings-close');
 const profileSettingsCancel = $('profile-settings-cancel');
 const avatarChoices = $('avatar-choices');
+const avatarUpload = $('avatar-upload');
+let selectedProfileAvatar = '🙂';
 const frameChoices = $('avatar-frame-choices');
 const profileBackground = $('profile-background');
 const chatBubbleStyle = $('chat-bubble-style');
@@ -359,12 +361,26 @@ function closeWorkspace() {
   document.querySelector('.layout').hidden = false;
 }
 
+function setAvatarElement(element, avatar, frame = 'none') {
+  if (!element) return;
+  element.className = `avatar-badge frame-${frame}`;
+  if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
+    element.textContent = '';
+    element.style.backgroundImage = `url("${avatar}")`;
+    element.style.backgroundSize = 'cover';
+    element.style.backgroundPosition = 'center';
+  } else {
+    element.style.backgroundImage = '';
+    element.textContent = avatar || '🙂';
+  }
+}
+
 function applyProfileAppearance() {
   document.body.dataset.bubbles = myProfile.bubbles;
   const profileMini = document.querySelector('.profile-mini');
   if (profileMini) profileMini.className = `profile-mini profile-bg-${myProfile.background}`;
-  if (myAvatarEl) { myAvatarEl.textContent = myProfile.avatar; myAvatarEl.className = `avatar-badge frame-${myProfile.frame}`; }
-  if (profilePreviewAvatar) { profilePreviewAvatar.textContent = myProfile.avatar; profilePreviewAvatar.className = `avatar-badge frame-${myProfile.frame}`; }
+  setAvatarElement(myAvatarEl, myProfile.avatar, myProfile.frame);
+  setAvatarElement(profilePreviewAvatar, myProfile.avatar, myProfile.frame);
   if (profilePreview) profilePreview.className = `profile-preview profile-bg-${myProfile.background}`;
 }
 
@@ -372,6 +388,8 @@ function openProfileSettings() {
   if (!profileSettings) return;
   profileBackground.value = myProfile.background;
   chatBubbleStyle.value = myProfile.bubbles;
+  selectedProfileAvatar = myProfile.avatar;
+  if (avatarUpload) avatarUpload.value = '';
   avatarChoices.querySelectorAll('[data-avatar]').forEach(button => button.classList.toggle('selected', button.dataset.avatar === myProfile.avatar));
   frameChoices.querySelectorAll('[data-frame]').forEach(button => button.classList.toggle('selected', button.dataset.frame === myProfile.frame));
   applyProfileAppearance();
@@ -392,7 +410,7 @@ function renderWorkspaceMessages() {
   for (const message of workspaceMessagesData) {
     const profile = message.from === me ? myProfile : (profileCache.get(message.from) || { avatar: '🙂', frame: 'none' });
     const row = document.createElement('div'); row.className = 'message-row' + (message.from === me ? ' mine' : '');
-    const avatar = document.createElement('span'); avatar.className = `avatar-badge message-avatar frame-${profile.frame || 'none'}`; avatar.textContent = profile.avatar || '🙂';
+    const avatar = document.createElement('span'); avatar.className = 'message-avatar'; setAvatarElement(avatar, profile.avatar, profile.frame || 'none');
     const item = document.createElement('div'); item.className = 'workspace-message';
     const body = document.createElement('span'); body.textContent = message.text;
     const meta = document.createElement('small'); meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
@@ -1901,10 +1919,11 @@ profileSettingsOpen?.addEventListener('click', openProfileSettings);
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
 profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
-avatarChoices?.addEventListener('click', event => { const button = event.target.closest('[data-avatar]'); if (!button) return; avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.toggle('selected', item === button)); profilePreviewAvatar.textContent = button.dataset.avatar; });
+avatarChoices?.addEventListener('click', event => { const button = event.target.closest('[data-avatar]'); if (!button) return; selectedProfileAvatar = button.dataset.avatar; avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.toggle('selected', item === button)); setAvatarElement(profilePreviewAvatar, selectedProfileAvatar, frameChoices.querySelector('[data-frame].selected')?.dataset.frame || 'none'); });
+avatarUpload?.addEventListener('change', () => { const file = avatarUpload.files?.[0]; if (!file) return; if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 100 * 1024) { avatarUpload.value = ''; toast('Выбери PNG, JPG или WEBP до 100 КБ'); return; } const reader = new FileReader(); reader.onload = () => { selectedProfileAvatar = String(reader.result || ''); avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.remove('selected')); setAvatarElement(profilePreviewAvatar, selectedProfileAvatar, frameChoices.querySelector('[data-frame].selected')?.dataset.frame || 'none'); }; reader.onerror = () => toast('Не удалось прочитать изображение'); reader.readAsDataURL(file); });
 frameChoices?.addEventListener('click', event => { const button = event.target.closest('[data-frame]'); if (!button) return; frameChoices.querySelectorAll('[data-frame]').forEach(item => item.classList.toggle('selected', item === button)); profilePreviewAvatar.className = `avatar-badge frame-${button.dataset.frame}`; });
 profileBackground?.addEventListener('change', () => { profilePreview.className = `profile-preview profile-bg-${profileBackground.value}`; });
-profileSettingsForm?.addEventListener('submit', event => { event.preventDefault(); const selectedAvatar = avatarChoices.querySelector('[data-avatar].selected'); const selectedFrame = frameChoices.querySelector('[data-frame].selected'); myProfile = { avatar: selectedAvatar?.dataset.avatar || '🙂', background: profileBackground.value, frame: selectedFrame?.dataset.frame || 'none', bubbles: chatBubbleStyle.value }; applyProfileAppearance(); profileCache.set(me, myProfile); socket.emit('profile-update', myProfile); closeProfileSettings(); });
+profileSettingsForm?.addEventListener('submit', event => { event.preventDefault(); const selectedAvatar = avatarChoices.querySelector('[data-avatar].selected'); const selectedFrame = frameChoices.querySelector('[data-frame].selected'); myProfile = { avatar: selectedProfileAvatar || selectedAvatar?.dataset.avatar || '🙂', background: profileBackground.value, frame: selectedFrame?.dataset.frame || 'none', bubbles: chatBubbleStyle.value }; applyProfileAppearance(); profileCache.set(me, myProfile); socket.emit('profile-update', myProfile); closeProfileSettings(); });
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 workspaceClose.addEventListener('click',closeWorkspace);
 workspaceX.addEventListener('click',closeWorkspace);
