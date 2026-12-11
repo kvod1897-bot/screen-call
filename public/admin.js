@@ -3,6 +3,8 @@ const $=id=>document.getElementById(id);
 let password='';
 let refreshTimer=null;
 let cachedUsers=[];
+let firebaseUsers=[];
+let cachedReports=[];
 function authHeader(){return 'Basic '+btoa(unescape(encodeURIComponent('admin:'+password)));}
 async function api(path){
   const response=await fetch(path,{headers:{Authorization:authHeader()},cache:'no-store'});
@@ -55,6 +57,64 @@ function renderUsers(){
     row.append(main,details,flags);root.append(row);
   }
 }
+
+function renderFirebaseUsers(){
+  const q=$('firebase-search').value.trim().toLocaleLowerCase('ru');
+  const list=firebaseUsers.filter(u=>(u.email+' '+u.nickname).toLocaleLowerCase('ru').includes(q));
+  const root=$('firebase-users-list');root.replaceChildren();
+  if(!list.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Аккаунты не найдены.';root.append(empty);return;}
+  for(const user of list){
+    const row=document.createElement('article');row.className='user moderation-user';
+    const main=document.createElement('div');main.className='user-main';
+    const name=document.createElement('strong');name.textContent=user.nickname||user.email||'Без почты';main.append(name);
+    const details=document.createElement('div');details.className='user-details';details.textContent=(user.email||'Почта не указана')+' · '+(user.emailVerified?'почта подтверждена':'почта не подтверждена')+' · создан: '+date(user.createdAt)+' · вход: '+date(user.lastSignInAt);
+    const actions=document.createElement('div');actions.className='user-flags';
+    const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан';ban.onclick=()=>moderate(user.uid,'ban');
+    const mute=document.createElement('button');mute.className='button';mute.textContent='Мут чата';mute.onclick=()=>moderate(user.uid,'mute');
+    actions.append(ban,mute);row.append(main,details,actions);root.append(row);
+  }
+}
+function renderReports(){
+  const root=$('reports-list');root.replaceChildren();
+  const pending=cachedReports.filter(r=>r.status==='pending');
+  $('reports-count').textContent=pending.length+' новых · '+cachedReports.length+' всего';
+  if(!cachedReports.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Жалоб пока нет.';root.append(empty);return;}
+  for(const report of cachedReports){
+    const card=document.createElement('article');card.className='report-card';
+    const title=document.createElement('div');title.className='report-title';
+    const target=document.createElement('strong');target.textContent=report.targetNickname+' — '+report.reason;
+    const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='actioned'?'Приняты меры':'Рассмотрена';title.append(target,state);
+    const details=document.createElement('div');details.className='user-details';details.textContent='От: '+report.reporterNickname+' · '+date(report.createdAt)+(report.details?' · '+report.details:'');
+    const actions=document.createElement('div');actions.className='user-flags';
+    const ban=document.createElement('button');ban.className='button danger-button';ban.textContent='Бан 24 ч';ban.onclick=()=>moderate(report.targetUid,'ban',report.id,24);
+    const mute=document.createElement('button');mute.className='button';mute.textContent='Мут 24 ч';mute.onclick=()=>moderate(report.targetUid,'mute',report.id,24);
+    const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть жалобу';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
+    actions.append(ban,mute,dismiss);card.append(title,details,actions);root.append(card);
+  }
+}
+async function moderate(uid,action,reportId='',presetHours=null){
+  const labels={ban:'Бан',mute:'Мут чата'};
+  if(action==='dismiss'){
+    if(!confirm('Отметить жалобу как рассмотренную?'))return;
+    try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();}catch(error){alert(error.message);}return;
+  }
+  const hours=presetHours===null?Number(prompt('Срок в часах. 0 — навсегда. Например: 24',action==='ban'?'24':'1')):presetHours;
+  if(!Number.isFinite(hours)||hours<0||hours>8760)return;
+  const reason=prompt('Причина наказания:',labels[action]+' за нарушение правил');
+  if(reason===null)return;
+  if(!confirm(labels[action]+' на '+(hours===0?'неограниченный срок':hours+' ч.')+'?'))return;
+  try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,hours,reason,reportId})});await loadModerationData();alert('Действие применено.');}
+  catch(error){alert(error.message);}
+}
+async function loadModerationData(){
+  try{
+    const [accountData,reportData]=await Promise.all([api('/admin/api/firebase-users'),api('/admin/api/reports')]);
+    firebaseUsers=accountData.users||[];cachedReports=reportData.reports||[];
+    renderFirebaseUsers();renderReports();
+    if(accountData.truncated){const note=document.createElement('div');note.className='empty';note.textContent='Показаны первые 20 000 аккаунтов.';$('firebase-users-list').append(note);}
+  }catch(error){$('firebase-users-list').textContent=error.message;$('reports-list').textContent='Не удалось загрузить жалобы: '+error.message;}
+}
+
 async function refresh(){
   // Сначала обновляем основную панель. Ошибка GitHub не должна закрывать доступ к пользователям.
   try{
@@ -66,6 +126,7 @@ async function refresh(){
     $('groups-count').textContent=overview.stats.groups;
     $('users-updated').textContent='Обновлено: '+date(overview.generatedAt);
     renderUsers();
+    await loadModerationData();
     $('connection').textContent='Сервер доступен';$('connection').className='pill ok';
   }catch(error){
     $('connection').textContent='Нет доступа';$('connection').className='pill bad';
@@ -104,3 +165,4 @@ $('login-form').addEventListener('submit',async e=>{
 $('logout').addEventListener('click',logout);
 $('refresh').addEventListener('click',refresh);
 $('search').addEventListener('input',renderUsers);
+$('firebase-search').addEventListener('input',renderFirebaseUsers);
