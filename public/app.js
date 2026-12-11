@@ -68,14 +68,19 @@ const profileSettingsClose = $('profile-settings-close');
 const profileSettingsCancel = $('profile-settings-cancel');
 const avatarChoices = $('avatar-choices');
 const avatarUpload = $('avatar-upload');
+const profileBackgroundUpload = $('profile-background-upload');
+const appBackgroundUpload = $('app-background-upload');
+const appThemeSelect = $('app-theme');
 let selectedProfileAvatar = '🙂';
+let selectedProfileBackground = '';
+let selectedAppBackground = '';
 const frameChoices = $('avatar-frame-choices');
 const profileBackground = $('profile-background');
 const chatBubbleStyle = $('chat-bubble-style');
 const myAvatarEl = $('my-avatar');
 const profilePreview = $('profile-preview');
 const profilePreviewAvatar = $('profile-preview-avatar');
-let myProfile = { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark' };
+let myProfile = { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' };
 const profileCache = new Map();
 
 /* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
@@ -376,21 +381,77 @@ function setAvatarElement(element, avatar, frame = 'none') {
   }
 }
 
+function setProfileBackground(element, background) {
+  if (!element) return;
+  if (typeof background === 'string' && background.startsWith('data:image/')) {
+    element.className = element.classList.contains('profile-preview') ? 'profile-preview profile-bg-custom' : 'profile-mini profile-bg-custom';
+    element.style.backgroundImage = `linear-gradient(90deg,rgba(8,12,20,.48),rgba(8,12,20,.18)),url("${background}")`;
+    element.style.backgroundSize = 'cover';
+    element.style.backgroundPosition = 'center';
+  } else {
+    element.style.backgroundImage = '';
+    element.className = element.classList.contains('profile-preview') ? `profile-preview profile-bg-${background}` : `profile-mini profile-bg-${background}`;
+  }
+}
+
 function applyProfileAppearance() {
-  document.body.dataset.bubbles = myProfile.bubbles;
+  document.body.dataset.bubbles = myProfile.bubbles || 'dark';
+  document.body.dataset.theme = myProfile.appTheme === 'light' ? 'light' : 'dark';
+  if (myProfile.appBackground && myProfile.appBackground.startsWith('data:image/')) {
+    document.body.style.backgroundImage = `linear-gradient(rgba(8,12,20,.72),rgba(8,12,20,.72)),url("${myProfile.appBackground}")`;
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+  } else {
+    document.body.style.backgroundImage = '';
+  }
   const profileMini = document.querySelector('.profile-mini');
-  if (profileMini) profileMini.className = `profile-mini profile-bg-${myProfile.background}`;
+  setProfileBackground(profileMini, myProfile.background || 'midnight');
   setAvatarElement(myAvatarEl, myProfile.avatar, myProfile.frame);
   setAvatarElement(profilePreviewAvatar, myProfile.avatar, myProfile.frame);
-  if (profilePreview) profilePreview.className = `profile-preview profile-bg-${myProfile.background}`;
+  setProfileBackground(profilePreview, myProfile.background || 'midnight');
+}
+
+async function imageFileToDataUrl(file) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('Выбери файл изображения.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Картинка слишком большая. Максимум 15 МБ.');
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Не удалось открыть это изображение.'));
+    });
+    const canvas = document.createElement('canvas');
+    let scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+    for (let attempt = 0; attempt < 8; attempt++) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const result = canvas.toDataURL('image/jpeg', Math.max(.45, .82 - attempt * .05));
+      if (result.length <= 205000) return result;
+      scale *= .82;
+    }
+    throw new Error('Не удалось уменьшить изображение. Попробуй другую картинку.');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function openProfileSettings() {
   if (!profileSettings) return;
-  profileBackground.value = myProfile.background;
-  chatBubbleStyle.value = myProfile.bubbles;
-  selectedProfileAvatar = myProfile.avatar;
+  const customProfileBg = typeof myProfile.background === 'string' && myProfile.background.startsWith('data:image/');
+  profileBackground.value = customProfileBg ? 'custom' : (myProfile.background || 'midnight');
+  selectedProfileBackground = customProfileBg ? myProfile.background : '';
+  selectedAppBackground = myProfile.appBackground || '';
+  appThemeSelect.value = myProfile.appTheme === 'light' ? 'light' : 'dark';
+  chatBubbleStyle.value = myProfile.bubbles || 'dark';
+  selectedProfileAvatar = myProfile.avatar || '🙂';
   if (avatarUpload) avatarUpload.value = '';
+  if (profileBackgroundUpload) profileBackgroundUpload.value = '';
+  if (appBackgroundUpload) appBackgroundUpload.value = '';
   avatarChoices.querySelectorAll('[data-avatar]').forEach(button => button.classList.toggle('selected', button.dataset.avatar === myProfile.avatar));
   frameChoices.querySelectorAll('[data-frame]').forEach(button => button.classList.toggle('selected', button.dataset.frame === myProfile.frame));
   applyProfileAppearance();
@@ -1921,10 +1982,60 @@ profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
 profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
 avatarChoices?.addEventListener('click', event => { const button = event.target.closest('[data-avatar]'); if (!button) return; selectedProfileAvatar = button.dataset.avatar; avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.toggle('selected', item === button)); setAvatarElement(profilePreviewAvatar, selectedProfileAvatar, frameChoices.querySelector('[data-frame].selected')?.dataset.frame || 'none'); });
-avatarUpload?.addEventListener('change', () => { const file = avatarUpload.files?.[0]; if (!file) return; if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 100 * 1024) { avatarUpload.value = ''; toast('Выбери PNG, JPG или WEBP до 100 КБ'); return; } const reader = new FileReader(); reader.onload = () => { selectedProfileAvatar = String(reader.result || ''); avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.remove('selected')); setAvatarElement(profilePreviewAvatar, selectedProfileAvatar, frameChoices.querySelector('[data-frame].selected')?.dataset.frame || 'none'); }; reader.onerror = () => toast('Не удалось прочитать изображение'); reader.readAsDataURL(file); });
-frameChoices?.addEventListener('click', event => { const button = event.target.closest('[data-frame]'); if (!button) return; frameChoices.querySelectorAll('[data-frame]').forEach(item => item.classList.toggle('selected', item === button)); profilePreviewAvatar.className = `avatar-badge frame-${button.dataset.frame}`; });
-profileBackground?.addEventListener('change', () => { profilePreview.className = `profile-preview profile-bg-${profileBackground.value}`; });
-profileSettingsForm?.addEventListener('submit', event => { event.preventDefault(); const selectedAvatar = avatarChoices.querySelector('[data-avatar].selected'); const selectedFrame = frameChoices.querySelector('[data-frame].selected'); myProfile = { avatar: selectedProfileAvatar || selectedAvatar?.dataset.avatar || '🙂', background: profileBackground.value, frame: selectedFrame?.dataset.frame || 'none', bubbles: chatBubbleStyle.value }; applyProfileAppearance(); profileCache.set(me, myProfile); socket.emit('profile-update', myProfile); closeProfileSettings(); });
+avatarUpload?.addEventListener('change', async () => {
+  const file = avatarUpload.files?.[0]; if (!file) return;
+  try {
+    selectedProfileAvatar = await imageFileToDataUrl(file);
+    avatarChoices.querySelectorAll('[data-avatar]').forEach(item => item.classList.remove('selected'));
+    setAvatarElement(profilePreviewAvatar, selectedProfileAvatar, frameChoices.querySelector('[data-frame].selected')?.dataset.frame || 'none');
+    toast('Аватар загружен. Нажми «Сохранить».');
+  } catch (error) { avatarUpload.value = ''; toast(error.message || 'Не удалось загрузить аватар.'); }
+});
+profileBackgroundUpload?.addEventListener('change', async () => {
+  const file = profileBackgroundUpload.files?.[0]; if (!file) return;
+  try {
+    selectedProfileBackground = await imageFileToDataUrl(file);
+    profileBackground.value = 'custom';
+    setProfileBackground(profilePreview, selectedProfileBackground);
+    toast('Фон профиля загружен. Нажми «Сохранить».');
+  } catch (error) { profileBackgroundUpload.value = ''; toast(error.message || 'Не удалось загрузить фон.'); }
+});
+appBackgroundUpload?.addEventListener('change', async () => {
+  const file = appBackgroundUpload.files?.[0];
+  if (!file) { selectedAppBackground = ''; return; }
+  try {
+    selectedAppBackground = await imageFileToDataUrl(file);
+    toast('Фон приложения загружен. Нажми «Сохранить».');
+  } catch (error) { appBackgroundUpload.value = ''; toast(error.message || 'Не удалось загрузить фон приложения.'); }
+});
+frameChoices?.addEventListener('click', event => {
+  const button = event.target.closest('[data-frame]'); if (!button) return;
+  frameChoices.querySelectorAll('[data-frame]').forEach(item => item.classList.toggle('selected', item === button));
+  profilePreviewAvatar.className = `avatar-badge frame-${button.dataset.frame}`;
+});
+profileBackground?.addEventListener('change', () => {
+  if (profileBackground.value !== 'custom') selectedProfileBackground = '';
+  setProfileBackground(profilePreview, profileBackground.value === 'custom' ? (selectedProfileBackground || myProfile.background) : profileBackground.value);
+});
+profileSettingsForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  const selectedAvatar = avatarChoices.querySelector('[data-avatar].selected');
+  const selectedFrame = frameChoices.querySelector('[data-frame].selected');
+  const background = profileBackground.value === 'custom' ? (selectedProfileBackground || myProfile.background) : profileBackground.value;
+  myProfile = {
+    ...myProfile,
+    avatar: selectedProfileAvatar || selectedAvatar?.dataset.avatar || '🙂',
+    background,
+    frame: selectedFrame?.dataset.frame || 'none',
+    bubbles: chatBubbleStyle.value,
+    appTheme: appThemeSelect.value,
+    appBackground: selectedAppBackground
+  };
+  applyProfileAppearance();
+  profileCache.set(me, myProfile);
+  socket.emit('profile-update', myProfile);
+  closeProfileSettings();
+});
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 workspaceClose.addEventListener('click',closeWorkspace);
 workspaceX.addEventListener('click',closeWorkspace);
