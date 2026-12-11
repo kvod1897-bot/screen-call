@@ -29,6 +29,42 @@ app.use(express.static(PUBLIC, {
 
 app.get('/healthz', (_req, res) => res.send('ok'));
 
+// Firebase ID-token validation. The API key is public; keep it in Render env for easy setup.
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || '';
+
+io.use(async (socket, next) => {
+  try {
+    const token = String(socket.handshake.auth?.token || '');
+    if (!token || !FIREBASE_API_KEY) {
+      return next(new Error('Требуется вход через Firebase'));
+    }
+
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+      }
+    );
+
+    if (!response.ok) return next(new Error('Сессия недействительна'));
+    const data = await response.json();
+    const account = data.users?.[0];
+
+    if (!account?.localId || account.emailVerified !== true) {
+      return next(new Error('Сначала подтверди почту'));
+    }
+
+    socket.data.firebaseUid = account.localId;
+    next();
+  } catch (error) {
+    console.error('Firebase token check failed:', error.message);
+    next(new Error('Не удалось проверить вход'));
+  }
+});
+
+
 /* ================= WebRTC / TURN ================= */
 
 app.get('/ice-config', (_req, res) => {
@@ -100,7 +136,7 @@ function getUser(nick) {
   let u = registry.get(nick);
 
   if (!u) {
-    u = { friends: new Set(), socketId: null };
+    u = { friends: new Set(), socketId: null, ownerUid: null };
     registry.set(nick, u);
   }
 
@@ -117,6 +153,7 @@ function getUser(nick) {
       const clean = cleanNick(nick);
       if (!clean) continue;
       const u = getUser(clean);
+      u.ownerUid = typeof v.ownerUid === 'string' ? v.ownerUid : null;
 
       for (const f of v.friends || []) {
         const friend = cleanNick(f);
@@ -145,8 +182,8 @@ function save() {
     const out = {};
 
     for (const [nick, u] of registry) {
-      if (u.friends.size) {
-        out[nick] = { friends: [...u.friends] };
+      if (u.friends.size || u.ownerUid) {
+        out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null };
       }
     }
 
@@ -282,7 +319,25 @@ io.on('connection', (socket) => {
 
     detach();
 
+    const uid = socket.data.firebaseUid;
+    if (!uid) {
+      return socket.emit('register-error', 'Войди через подтверждённую почту');
+    }
+
     const user = getUser(nick);
+    if (user.ownerUid && user.ownerUid !== uid) {
+      return socket.emit('register-error', 'Этот ник уже занят. Выбери другой.');
+    }
+
+    const previousNick = [...registry.entries()].find(([name, item]) =>
+      item.ownerUid === uid && name !== nick
+    )?.[0];
+    if (previousNick) {
+      return socket.emit('register-error', `У твоего аккаунта уже есть ник «${previousNick}».`);
+    }
+
+    user.ownerUid = uid;
+    save();
 
     if (user.socketId && user.socketId !== socket.id) {
       const old = io.sockets.sockets.get(user.socketId);
