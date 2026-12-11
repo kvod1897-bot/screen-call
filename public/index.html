@@ -149,6 +149,23 @@
     </div>
   </div>
 
+
+  <div id="action-dialog" class="overlay" hidden>
+    <form id="action-dialog-form" class="card action-dialog-card">
+      <h1 id="action-dialog-title">Введите данные</h1>
+      <label id="action-dialog-label" for="action-dialog-input">Название</label>
+      <input id="action-dialog-input" type="text" maxlength="80" autocomplete="off" required />
+      <div id="action-dialog-details-wrap" hidden>
+        <label for="action-dialog-details">Подробности (необязательно)</label>
+        <textarea id="action-dialog-details" rows="4" maxlength="1000" placeholder="Опиши ситуацию подробнее"></textarea>
+      </div>
+      <div class="row action-dialog-buttons">
+        <button id="action-dialog-cancel" class="ghost" type="button">Отмена</button>
+        <button id="action-dialog-submit" class="primary" type="submit">Готово</button>
+      </div>
+    </form>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="firebase-auth.js"></script>
   <script src="app.js"></script>
