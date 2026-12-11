@@ -498,11 +498,18 @@ const cleanNick = (s) =>
     .replace(/[^\p{L}\p{N}_-]/gu, '')
     .slice(0, MAX_NICK);
 
+const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾','🚀','🎮','🌙','⭐','🔥']);
+const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light']);
+const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow']);
+function sanitizeProfile(value = {}) {
+  return { avatar: PROFILE_AVATARS.has(value.avatar) ? value.avatar : '🙂', background: PROFILE_BACKGROUNDS.has(value.background) ? value.background : 'midnight', frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none', bubbles: value.bubbles === 'light' ? 'light' : 'dark' };
+}
+
 function getUser(nick) {
   let u = registry.get(nick);
 
   if (!u) {
-    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null };
+    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null, profile: { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark' } };
     registry.set(nick, u);
   }
 
@@ -520,6 +527,7 @@ function getUser(nick) {
       if (!clean) continue;
       const u = getUser(clean);
       u.ownerUid = typeof v.ownerUid === 'string' ? v.ownerUid : null;
+      if (v.profile && typeof v.profile === 'object') u.profile = sanitizeProfile(v.profile);
 
       for (const f of v.friends || []) {
         const friend = cleanNick(f);
@@ -554,7 +562,7 @@ function save() {
 
     for (const [nick, u] of registry) {
       if (u.friends.size || u.ownerUid) {
-        out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null };
+        out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
       }
     }
 
@@ -580,6 +588,7 @@ function friendList(nick) {
     .map((name) => ({
       name,
       online: isOnline(name),
+      profile: sanitizeProfile(registry.get(name)?.profile),
     }));
 }
 
@@ -768,6 +777,7 @@ io.on('connection', (socket) => {
     socket.emit('registered', {
       nickname: nick,
       friends: friendList(nick),
+      profile: sanitizeProfile(user.profile),
       callRestored: !!restoredRoom,
     });
     const accountModeration = moderation.get(uid);
@@ -779,6 +789,21 @@ io.on('connection', (socket) => {
     }
 
     notifyFriends(nick, true);
+  });
+
+  socket.on('profile-update', rawProfile => {
+    const nick = socket.data.nickname;
+    if (!nick) return;
+    const user = registry.get(nick);
+    user.profile = sanitizeProfile(rawProfile);
+    save();
+    socket.emit('profile-updated', user.profile);
+    const recipients = new Set(user.friends);
+    for (const group of groups.values()) if (group.members.includes(nick)) for (const member of group.members) if (member !== nick) recipients.add(member);
+    for (const member of recipients) {
+      const target = registry.get(member)?.socketId;
+      if (target) io.to(target).emit('friend-profile-updated', { nickname: nick, profile: user.profile });
+    }
   });
 
   socket.on('report-user', payload => {
