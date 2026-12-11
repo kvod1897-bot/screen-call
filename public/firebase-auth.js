@@ -3,6 +3,7 @@ import { getMessaging, getToken } from 'https://www.gstatic.com/firebasejs/11.10
 import {
   getAuth,
   setPersistence,
+  indexedDBLocalPersistence,
   browserLocalPersistence,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
@@ -28,12 +29,22 @@ if (configured) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   auth.languageCode = 'ru';
+  let persistenceConfigured = false;
   try {
-    await setPersistence(auth, browserLocalPersistence);
-  } catch (error) {
-    // Не блокируем восстановление сессии, если Electron временно не смог
-    // применить local persistence. Firebase продолжит использовать доступное хранилище.
-    console.warn('Не удалось явно включить постоянную авторизацию:', error);
+    // Основное хранилище: IndexedDB — сохраняет сессию между перезапусками.
+    await setPersistence(auth, indexedDBLocalPersistence);
+    persistenceConfigured = true;
+  } catch (indexedDbError) {
+    console.warn('IndexedDB недоступна, пробуем localStorage:', indexedDbError);
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      persistenceConfigured = true;
+    } catch (localStorageError) {
+      console.error('Не удалось включить постоянное сохранение входа:', localStorageError);
+    }
+  }
+  if (!persistenceConfigured) {
+    console.error('Вход может не сохраниться после закрытия приложения: постоянное хранилище недоступно.');
   }
   onAuthStateChanged(auth, (user) => {
     currentUser = user;
