@@ -31,6 +31,12 @@ app.use(express.static(PUBLIC, {
   },
 }));
 
+// Явный маршрут: Express static не ищет admin.html по адресу /admin.
+app.get('/admin', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(PUBLIC, 'admin.html'));
+});
+
 
 function requireAdmin(req, res, next) {
   const expected = process.env.ADMIN_DASHBOARD_PASSWORD || '';
