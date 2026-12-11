@@ -56,6 +56,7 @@ const createGroupBtn = $('create-group');
 const createChannelBtn = $('create-channel');
 const inviteGroupBtn = $('invite-group');
 const leaveGroupCallBtn = $('leave-group-call');
+const groupMicBtn = $('group-mic-btn');
 const dmHomeBtn = $('dm-home');
 const workspaceMe = $('workspace-me');
 const groupAudioBox = $('group-audio');
@@ -410,19 +411,25 @@ async function handleGroupVoiceSignal(from,data) {
 }
 async function joinGroupVoice(groupId,channelId) {
   try{
+    if(call.active||pendingOutgoing){toast('Сначала заверши личный звонок');return;}
     if(groupVoice)leaveGroupVoice();
     await ensureMic();micOn=true;
     groupVoice={groupId,channelId};
     socket.emit('group-voice-join',{groupId,channelId});
     workspaceChannelTitle.textContent='♫ Голосовой канал';
     workspaceSubtitle.textContent='Подключение микрофона…';
-    leaveGroupCallBtn.hidden=false;renderWorkspaceNav();
+    leaveGroupCallBtn.hidden=false;groupMicBtn.hidden=false;groupMicBtn.textContent='Микрофон вкл';renderWorkspaceNav();
   }catch(e){toast('Не удалось включить микрофон: '+e.message);}
 }
 function leaveGroupVoice() {
   socket.emit('group-voice-leave');groupVoice=null;
   for(const id of [...groupVoicePeers.keys()])groupVoiceClosePeer(id);
-  leaveGroupCallBtn.hidden=true;renderWorkspaceNav();
+  leaveGroupCallBtn.hidden=true;groupMicBtn.hidden=true;
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+  micOutputStream=null;micOn=false;
+  if(micAudioContext){micAudioContext.close().catch(()=>{});micAudioContext=null;}
+  try{const nativeCall=window.Capacitor?.Plugins?.CallForeground;if(nativeCall?.stop)nativeCall.stop();}catch{}
+  renderWorkspaceNav();
 }
 
 function setRemoteScreen(on) {
@@ -1126,7 +1133,7 @@ document.addEventListener('visibilitychange', () => {
 /* ================= звонок ================= */
 
 function startCall(name) {
-  if (call.active || pendingOutgoing) return;
+  if (call.active || pendingOutgoing || groupVoice) { if(groupVoice)toast('Сначала выйди из голосового канала'); return; }
 
   pendingOutgoing = name;
 
@@ -1277,7 +1284,7 @@ socket.on('chat-history', ({ peer, messages }) => {
   if(workspaceMode==='dm'&&activeFriend===peer){workspaceMessagesData=messages;renderWorkspaceMessages();}
 });
 socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
-socket.on('group-created', ({group}) => { if(group){groups.push(group);openGroup(group.id);} });
+socket.on('group-created', ({group}) => { if(group){groups=[...groups.filter(g=>g.id!==group.id),group];openGroup(group.id);} });
 socket.on('group-chat-history', ({groupId,channelId,messages}) => {
   if(workspaceMode!=='group'||activeGroupId!==groupId||activeChannelId!==channelId)return;
   workspaceMessagesData=Array.isArray(messages)?messages:[];renderWorkspaceMessages();
@@ -1771,6 +1778,13 @@ workspaceChatForm.addEventListener('submit',e=>{
   workspaceChatInput.value='';
 });
 leaveGroupCallBtn.addEventListener('click',leaveGroupVoice);
+groupMicBtn.addEventListener('click',()=>{
+  if(!groupVoice||!micStream)return;
+  micOn=!micOn;
+  for(const track of micStream.getAudioTracks())track.enabled=micOn;
+  groupMicBtn.textContent=micOn?'Микрофон вкл':'Микрофон выкл';
+  groupMicBtn.classList.toggle('off',!micOn);
+});
 
 sysChk.addEventListener('change', () => {
   applyLocalTracks();
