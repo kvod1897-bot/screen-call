@@ -89,11 +89,26 @@
 
   <div id="overlay" class="overlay">
     <form id="login-form" class="card">
-      <h1>Как тебя зовут?</h1>
-      <p class="hint">Ник — твой адрес для друзей. Буквы, цифры, «_» и «-», до 20 символов.</p>
-      <input id="nick-input" placeholder="например, petya" autocomplete="off" spellcheck="false" maxlength="20" required />
-      <button class="primary" type="submit">Войти</button>
+      <h1 id="auth-title">Вход в Screen Call</h1>
+      <div class="auth-tabs">
+        <button id="auth-login-tab" class="primary" type="button">Войти</button>
+        <button id="auth-register-tab" class="ghost" type="button">Регистрация</button>
+      </div>
+      <p class="hint">Вход по почте и паролю. При регистрации нужно подтвердить адрес через письмо.</p>
+      <label for="email-input">Электронная почта</label>
+      <input id="email-input" type="email" placeholder="name@example.com" autocomplete="email" required />
+      <label for="password-input">Пароль</label>
+      <input id="password-input" type="password" placeholder="Не менее 6 символов" autocomplete="current-password" minlength="6" required />
+      <div id="nick-field">
+        <label for="nick-input">Твой ник для друзей</label>
+        <input id="nick-input" placeholder="например, petya" autocomplete="nickname" spellcheck="false" maxlength="20" />
+      </div>
+      <button id="auth-submit" class="primary" type="submit">Войти</button>
+      <button id="auth-reset" class="ghost" type="button">Забыли пароль?</button>
+      <button id="auth-resend" class="ghost" type="button" hidden>Отправить письмо ещё раз</button>
+      <button id="auth-confirmed" class="ghost" type="button" hidden>Я подтвердил почту</button>
       <p id="login-error" class="error" hidden></p>
+      <p id="auth-hint" class="hint" aria-live="polite"></p>
     </form>
   </div>
 
@@ -109,6 +124,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="firebase-auth.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
