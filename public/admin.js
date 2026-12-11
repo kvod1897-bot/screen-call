@@ -1,11 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let password='';
+let username='admin';
+let currentRole='admin';
 let refreshTimer=null;
 let cachedUsers=[];
 let firebaseUsers=[];
 let cachedReports=[];
-function authHeader(){return 'Basic '+btoa(unescape(encodeURIComponent('admin:'+password)));}
+function authHeader(){return 'Basic '+btoa(unescape(encodeURIComponent(username+':'+password)));}
 async function api(path,options={}){
   const response=await fetch(path,{...options,headers:{Authorization:authHeader(),...(options.headers||{})},cache:'no-store'});
   if(response.status===401)throw new Error('Неверный пароль или сессия завершена.');
@@ -86,12 +88,25 @@ function renderReports(){
     const card=document.createElement('article');card.className='report-card';
     const title=document.createElement('div');title.className='report-title';
     const target=document.createElement('strong');target.textContent=report.targetNickname+' — '+report.reason;
-    const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='actioned'?'Приняты меры':report.status==='dismissed'?'Отклонена':'Рассмотрена';title.append(target,state);
-    const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб у аккаунта: '+(targetAccount?.strikes||0)+' · '+date(report.createdAt)+(report.details?' · '+report.details:'');
+    const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='needs_admin'?'Передана главному':report.status==='actioned'?'Приняты меры':report.status==='dismissed'?'Закрыта':'Рассмотрена';title.append(target,state);
+    const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб: '+(targetAccount?.strikes||0)+' · '+date(report.createdAt)+(report.details?' · Дополнительно: '+report.details:'');
+    if(report.chatExcerpt?.length){
+      const chat=document.createElement('details');chat.className='report-chat';
+      const summary=document.createElement('summary');summary.textContent='Контекст переписки из жалобы ('+report.chatExcerpt.length+' сообщений)';chat.append(summary);
+      for(const msg of report.chatExcerpt){const line=document.createElement('div');line.className='chat-excerpt-line';line.textContent=msg.from+': '+msg.text+' · '+date(msg.at);chat.append(line);}
+      card.append(chat);
+    }
     const actions=document.createElement('div');actions.className='user-flags';
     if(report.status==='pending'){
-      const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить жалобу';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);
-      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Отклонить жалобу';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
+      if(currentRole==='junior'){
+        const review=document.createElement('button');review.className='button primary';review.textContent='Передать главному админу';review.onclick=()=>moderate(report.targetUid,'review-report',report.id);
+      }
+      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть без наказания';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
+      if(currentRole==='junior')actions.append(review,dismiss);
+      else {const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить нарушение';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);actions.append(confirmReport,dismiss);}
+    } else if(report.status==='needs_admin' && currentRole==='admin'){
+      const confirmReport=document.createElement('button');confirmReport.className='button danger-button';confirmReport.textContent='Подтвердить нарушение и применить правило';confirmReport.onclick=()=>moderate(report.targetUid,'confirm-report',report.id);
+      const dismiss=document.createElement('button');dismiss.className='button subtle';dismiss.textContent='Закрыть без наказания';dismiss.onclick=()=>moderate(report.targetUid,'dismiss',report.id);
       actions.append(confirmReport,dismiss);
     } else if(report.moderationResult?.message) {
       const result=document.createElement('span');result.className='pill '+(report.moderationResult.strikes>=3?'bad':'warn');result.textContent=report.moderationResult.message;actions.append(result);
@@ -100,7 +115,12 @@ function renderReports(){
   }
 }
 async function moderate(uid,action,reportId='',presetHours=null){
+  if(action==='review-report'){
+    if(!confirm('Передать эту жалобу главному администратору для окончательного решения?'))return;
+    try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();}catch(error){alert(error.message);}return;
+  }
   if(action==='confirm-report'){
+    if(currentRole!=='admin'){alert('Только главный администратор может выдавать наказания.');return;}
     if(!confirm('Подтвердить жалобу? Счётчик нарушений увеличится. При 1-й и 2-й жалобе пользователь получит предупреждение, с 3-й — автоматический бан.'))return;
     try{const result=await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();alert(result.moderation?.warning?.message||'Жалоба подтверждена.');}catch(error){alert(error.message);}return;
   }
@@ -111,6 +131,7 @@ async function moderate(uid,action,reportId='',presetHours=null){
     if(!confirm('Отклонить жалобу без наказания? Она не увеличит счётчик.'))return;
     try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,reportId})});await loadModerationData();}catch(error){alert(error.message);}return;
   }
+  if(currentRole!=='admin'){alert('Это действие доступно только главному администратору.');return;}
   const labels={ban:'Бан',mute:'Мут чата'};
   const hours=presetHours===null?Number(prompt('Срок в часах. 0 — навсегда. Например: 24',action==='ban'?'24':'1')):presetHours;
   if(!Number.isFinite(hours)||hours<0||hours>8760)return;
@@ -123,7 +144,7 @@ async function moderate(uid,action,reportId='',presetHours=null){
 async function loadModerationData(){
   try{const accountData=await api('/admin/api/firebase-users');firebaseUsers=accountData.users||[];renderFirebaseUsers();if(accountData.truncated){const note=document.createElement('div');note.className='empty';note.textContent='Показаны первые 20 000 аккаунтов.';$('firebase-users-list').append(note);}}
   catch(error){$('firebase-users-list').textContent=error.message;}
-  try{const reportData=await api('/admin/api/reports');cachedReports=reportData.reports||[];renderReports();}
+  try{const reportData=await api('/admin/api/reports');cachedReports=reportData.reports||[];currentRole=reportData.role||currentRole;renderReports();}
   catch(error){$('reports-list').textContent='Не удалось загрузить жалобы: '+error.message;}
 }
 
@@ -131,7 +152,9 @@ async function refresh(){
   // Сначала обновляем основную панель. Ошибка GitHub не должна закрывать доступ к пользователям.
   try{
     const overview=await api('/admin/api/overview');
-    cachedUsers=overview.users||[];
+    cachedUsers=overview.users||[];currentRole=overview.role||currentRole;
+    $('role-label').textContent=currentRole==='admin'?'Главный администратор · полный доступ':'Младший администратор · только рассмотрение жалоб';
+    $('accounts-section').hidden=currentRole!=='admin';$('users-section').hidden=currentRole!=='admin';$('builds-section').hidden=currentRole!=='admin';
     $('total-users').textContent=overview.stats.totalUsers;
     $('online-users').textContent=overview.stats.onlineUsers;
     $('active-calls').textContent=overview.stats.activeCalls+' / '+overview.stats.pendingCalls;
@@ -167,10 +190,10 @@ function login(){
 function logout(){
   password='';clearInterval(refreshTimer);refreshTimer=null;
   $('dashboard').hidden=true;$('login').hidden=false;$('logout').hidden=true;
-  $('password').value='';$('connection').textContent='Не подключено';$('connection').className='pill muted';
+  $('password').value='';$('username').value='';$('connection').textContent='Не подключено';$('connection').className='pill muted';
 }
 $('login-form').addEventListener('submit',async e=>{
-  e.preventDefault();password=$('password').value;$('login-error').textContent='';
+  e.preventDefault();username=$('username').value.trim().toLowerCase();password=$('password').value;$('login-error').textContent='';
   try{await api('/admin/api/overview');login();}
   catch(error){password='';$('login-error').textContent=error.message;}
 });
