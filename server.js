@@ -119,15 +119,37 @@ app.get('/admin/api/overview', requireAdmin, async (_req, res) => {
   });
 });
 
+let cachedGitHubRuns = [];
+let cachedGitHubRunsAt = 0;
+
 app.get('/admin/api/build-status', requireAdmin, async (_req, res) => {
+  const token = process.env.GITHUB_ACTIONS_TOKEN || process.env.GITHUB_TOKEN || '';
+  // Cache the result for 30 seconds to avoid exhausting GitHub's unauthenticated API quota.
+  if (cachedGitHubRuns.length && Date.now() - cachedGitHubRunsAt < 30000) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ runs: cachedGitHubRuns, cached: true, updatedAt: cachedGitHubRunsAt });
+  }
   try {
+    const headers = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'Screen-Call-Admin'
+    };
+    if (token) headers.Authorization = 'Bearer ' + token;
     const response = await fetch('https://api.github.com/repos/kvod1897-bot/screen-call/actions/runs?per_page=5', {
-      headers: { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Screen-Call-Admin' },
+      headers,
       signal: AbortSignal.timeout(8000)
     });
-    if (!response.ok) throw new Error('GitHub API HTTP ' + response.status);
+    if (!response.ok) {
+      const rateLimited = response.status === 403 || response.status === 429;
+      const warning = rateLimited
+        ? (token ? 'GitHub ограничил запросы даже с токеном. Проверь GITHUB_ACTIONS_TOKEN и право Actions: Read.' : 'GitHub ограничил запросы без авторизации. Добавь GITHUB_ACTIONS_TOKEN в Render Environment (право Actions: Read).')
+        : 'GitHub вернул HTTP ' + response.status + '.';
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ runs: cachedGitHubRuns, warning, updatedAt: cachedGitHubRunsAt || null, actionsUrl: 'https://github.com/kvod1897-bot/screen-call/actions' });
+    }
     const data = await response.json();
-    const runs = (data.workflow_runs || []).map(run => ({
+    cachedGitHubRuns = (data.workflow_runs || []).map(run => ({
       name: run.name,
       status: run.status,
       conclusion: run.conclusion,
@@ -137,10 +159,12 @@ app.get('/admin/api/build-status', requireAdmin, async (_req, res) => {
       updatedAt: run.updated_at,
       url: run.html_url
     }));
+    cachedGitHubRunsAt = Date.now();
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ runs });
+    res.json({ runs: cachedGitHubRuns, cached: false, updatedAt: cachedGitHubRunsAt });
   } catch (error) {
-    res.status(502).json({ error: 'Не удалось получить статус сборки GitHub: ' + error.message });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ runs: cachedGitHubRuns, warning: 'Не удалось связаться с GitHub: ' + error.message, updatedAt: cachedGitHubRunsAt || null, actionsUrl: 'https://github.com/kvod1897-bot/screen-call/actions' });
   }
 });
 
