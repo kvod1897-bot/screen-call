@@ -217,3 +217,7 @@ body[data-bubbles="light"] .workspace-welcome{color:#667085}
 body[data-bubbles="light"] .workspace-chat-form input{background:#fff;color:#202633;border-color:#d6dbe5}
 body[data-bubbles="light"] .workspace-chat-form button{color:#fff}
 @media(max-width:700px){.avatar-choices{grid-template-columns:repeat(4,minmax(0,1fr))}.profile-actions button{font-size:11px}}
+
+.profile-mini{padding:8px;border-radius:12px;color:#fff;min-height:54px}
+.profile-mini.profile-bg-light{color:#202633}
+.profile-settings-card input[type="file"]{width:100%;padding:9px;border:1px dashed var(--line);border-radius:10px;background:#0d131d;color:var(--muted);font:inherit}
