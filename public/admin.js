@@ -4,6 +4,9 @@ let password='';
 let username='admin';
 let currentRole='admin';
 let refreshTimer=null;
+let reportsRefreshTimer=null;
+let knownReportIds=new Set();
+let reportsFirstLoad=true;
 let cachedUsers=[];
 let firebaseUsers=[];
 let cachedReports=[];
@@ -142,11 +145,33 @@ async function moderate(uid,action,reportId='',presetHours=null){
   try{await api('/admin/api/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,action,hours,reason,reportId})});await loadModerationData();alert('Действие применено.');}
   catch(error){alert(error.message);}
 }
+async function loadReportsOnly(){
+  try{
+    const reportData=await api('/admin/api/reports');
+    const nextReports=reportData.reports||[];
+    const nextIds=new Set(nextReports.map(report=>report.id));
+    const newReports=reportsFirstLoad?[]:nextReports.filter(report=>!knownReportIds.has(report.id)&&report.status==='pending');
+    cachedReports=nextReports;
+    currentRole=reportData.role||currentRole;
+    knownReportIds=nextIds;
+    reportsFirstLoad=false;
+    renderReports();
+    if(newReports.length){
+      const count=$('reports-count');
+      count.textContent='НОВАЯ ЖАЛОБА · '+newReports.length+' новых';
+      count.classList.add('pill','warn');
+      document.title='Новая жалоба — Screen Call Admin';
+      setTimeout(()=>{if(document.title.startsWith('Новая жалоба'))document.title='Screen Call — Админ-панель';},6000);
+    }
+  }catch(error){
+    // Временная сетевая ошибка не сбрасывает уже показанные жалобы.
+    console.warn('Не удалось обновить жалобы:',error);
+  }
+}
 async function loadModerationData(){
   try{const accountData=await api('/admin/api/firebase-users');firebaseUsers=accountData.users||[];renderFirebaseUsers();if(accountData.truncated){const note=document.createElement('div');note.className='empty';note.textContent='Показаны первые 20 000 аккаунтов.';$('firebase-users-list').append(note);}}
   catch(error){$('firebase-users-list').textContent=error.message;}
-  try{const reportData=await api('/admin/api/reports');cachedReports=reportData.reports||[];currentRole=reportData.role||currentRole;renderReports();}
-  catch(error){$('reports-list').textContent='Не удалось загрузить жалобы: '+error.message;}
+  await loadReportsOnly();
 }
 
 async function refresh(){
@@ -186,10 +211,17 @@ async function refresh(){
 }
 function login(){
   $('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
-  clearInterval(refreshTimer);refresh();refreshTimer=setInterval(refresh,15000);
+  clearInterval(refreshTimer);clearInterval(reportsRefreshTimer);
+  reportsFirstLoad=true;knownReportIds=new Set();
+  refresh();
+  refreshTimer=setInterval(refresh,15000);
+  // Новые жалобы появляются автоматически, пока панель открыта.
+  reportsRefreshTimer=setInterval(loadReportsOnly,3000);
 }
 function logout(){
   password='';clearInterval(refreshTimer);refreshTimer=null;
+  clearInterval(reportsRefreshTimer);reportsRefreshTimer=null;
+  knownReportIds=new Set();reportsFirstLoad=true;document.title='Screen Call — Админ-панель';
   $('dashboard').hidden=true;$('login').hidden=false;$('logout').hidden=true;
   $('password').value='';$('username').value='';$('connection').textContent='Не подключено';$('connection').className='pill muted';
 }
