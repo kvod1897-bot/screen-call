@@ -152,12 +152,21 @@
       <div id="avatar-choices" class="avatar-choices">
         <button type="button" data-avatar="🙂">🙂</button><button type="button" data-avatar="😎">😎</button><button type="button" data-avatar="🐱">🐱</button><button type="button" data-avatar="🐼">🐼</button><button type="button" data-avatar="🦊">🦊</button><button type="button" data-avatar="🐸">🐸</button><button type="button" data-avatar="👾">👾</button><button type="button" data-avatar="🚀">🚀</button><button type="button" data-avatar="🎮">🎮</button><button type="button" data-avatar="🌙">🌙</button><button type="button" data-avatar="⭐">⭐</button><button type="button" data-avatar="🔥">🔥</button>
       </div>
-      <label for="avatar-upload">Или загрузи свою аватарку (PNG/JPG/WEBP, до 100 КБ)</label>
-      <input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" />
+      <label for="avatar-upload">Своя картинка для аватара (любое обычное изображение, до 15 МБ)</label>
+      <input id="avatar-upload" type="file" accept="image/*" />
       <label for="profile-background">Фон профиля</label>
-      <select id="profile-background"><option value="midnight">Ночная синь</option><option value="ocean">Океан</option><option value="sunset">Закат</option><option value="forest">Лес</option><option value="violet">Фиолетовый</option><option value="rose">Розовый</option><option value="light">Светлый</option></select>
+      <select id="profile-background"><option value="midnight">Ночная синь</option><option value="ocean">Океан</option><option value="sunset">Закат</option><option value="forest">Лес</option><option value="violet">Фиолетовый</option><option value="rose">Розовый</option><option value="light">Светлый</option><option value="custom">Моя картинка</option></select>
+      <label for="profile-background-upload">Своя картинка для фона профиля</label>
+      <input id="profile-background-upload" type="file" accept="image/*" />
       <label>Рамка аватара</label>
-      <div id="avatar-frame-choices" class="frame-choices"><button type="button" data-frame="none">Без рамки</button><button type="button" data-frame="gold">Золотая</button><button type="button" data-frame="neon">Неоновая</button><button type="button" data-frame="rainbow">Радужная</button></div>
+      <div id="avatar-frame-choices" class="frame-choices">
+        <button type="button" data-frame="none">Без рамки</button><button type="button" data-frame="gold">Золото</button><button type="button" data-frame="neon">Неон</button><button type="button" data-frame="rainbow">Радуга</button><button type="button" data-frame="diamond">Алмаз</button><button type="button" data-frame="orbit">Орбита</button><button type="button" data-frame="flame">Пламя</button><button type="button" data-frame="discord">Discord</button>
+      </div>
+      <label for="app-theme">Цвет всего приложения</label>
+      <select id="app-theme"><option value="dark">Тёмная тема</option><option value="light">Светлая тема</option></select>
+      <label for="app-background-upload">Своя картинка на фон приложения (необязательно)</label>
+      <input id="app-background-upload" type="file" accept="image/*" />
+      <p class="hint">Фон приложения можно убрать, выбрав пустой файл в диалоге загрузки и сохранив настройки.</p>
       <label for="chat-bubble-style">Пузырьки сообщений</label>
       <select id="chat-bubble-style"><option value="dark">Тёмные</option><option value="light">Белые</option></select>
       <div class="profile-preview" id="profile-preview"><span id="profile-preview-avatar" class="avatar-badge">🙂</span><strong id="profile-preview-name">Мой профиль</strong></div>
