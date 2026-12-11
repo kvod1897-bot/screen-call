@@ -361,6 +361,8 @@ function closeWorkspace() {
 
 function applyProfileAppearance() {
   document.body.dataset.bubbles = myProfile.bubbles;
+  const profileMini = document.querySelector('.profile-mini');
+  if (profileMini) profileMini.className = `profile-mini profile-bg-${myProfile.background}`;
   if (myAvatarEl) { myAvatarEl.textContent = myProfile.avatar; myAvatarEl.className = `avatar-badge frame-${myProfile.frame}`; }
   if (profilePreviewAvatar) { profilePreviewAvatar.textContent = myProfile.avatar; profilePreviewAvatar.className = `avatar-badge frame-${myProfile.frame}`; }
   if (profilePreview) profilePreview.className = `profile-preview profile-bg-${myProfile.background}`;
