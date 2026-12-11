@@ -200,17 +200,28 @@ io.on('connection', (socket) => {
 
     const peers = rooms.get(room);
 
-    if (!peers) return;
+    if (!peers) {
+      rooms.delete(room);
+      return;
+    }
 
     peers.delete(socket.id);
 
-    socket.to(room).emit('call-ended', {
-      reason: 'peer-left',
-    });
+    // Clear the other participant's server-side room state as well.
+    // Otherwise their next call is rejected as "already in a call".
+    for (const peerId of peers) {
+      const peerSocket = io.sockets.sockets.get(peerId);
 
-    if (peers.size === 0) {
-      rooms.delete(room);
+      if (peerSocket) {
+        peerSocket.data.room = null;
+        peerSocket.leave(room);
+        peerSocket.emit('call-ended', {
+          reason: 'peer-left',
+        });
+      }
     }
+
+    rooms.delete(room);
   }
 
   function detach() {
