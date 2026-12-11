@@ -214,13 +214,21 @@ async function refresh(){
   // Статус сборок загружается независимо и не влияет на авторизацию.
   try{
     const builds=await api('/admin/api/build-status');
-    $('build-updated').textContent='Последние запуски';
+    $('build-updated').textContent=builds.updatedAt?'Обновлено: '+date(builds.updatedAt):'Последние запуски';
     renderBuilds(builds.runs||[]);
+    if(builds.warning){
+      const note=document.createElement('div');note.className='empty';note.textContent=builds.warning;
+      if(builds.actionsUrl){
+        const link=document.createElement('a');link.href=builds.actionsUrl;link.target='_blank';link.rel='noopener noreferrer';
+        link.textContent='Открыть GitHub Actions';link.className='build-meta';note.append(document.createElement('br'),link);
+      }
+      $('build-list').prepend(note);
+    }
   }catch(error){
-    $('build-updated').textContent='Статус сборок недоступен';
+    $('build-updated').textContent='Статус сборок временно недоступен';
     const root=$('build-list');root.replaceChildren();
     const message=document.createElement('div');message.className='empty';
-    message.textContent='Не удалось загрузить сборки GitHub: '+error.message;
+    message.textContent='Не удалось загрузить статус сборок: '+error.message;
     root.append(message);
   }
 }
