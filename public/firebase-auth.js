@@ -5,6 +5,7 @@ import {
   setPersistence,
   indexedDBLocalPersistence,
   browserLocalPersistence,
+  inMemoryPersistence,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -40,11 +41,17 @@ if (configured) {
       await setPersistence(auth, browserLocalPersistence);
       persistenceConfigured = true;
     } catch (localStorageError) {
-      console.error('Не удалось включить постоянное сохранение входа:', localStorageError);
+      console.warn('LocalStorage недоступен, пробуем временную сессию:', localStorageError);
+      try {
+        await setPersistence(auth, inMemoryPersistence);
+        persistenceConfigured = true;
+      } catch (memoryError) {
+        console.error('Не удалось настроить хранилище авторизации:', memoryError);
+      }
     }
   }
   if (!persistenceConfigured) {
-    console.error('Вход может не сохраниться после закрытия приложения: постоянное хранилище недоступно.');
+    console.error('Не удалось настроить хранилище авторизации.');
   }
   onAuthStateChanged(auth, (user) => {
     currentUser = user;
