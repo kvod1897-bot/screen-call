@@ -1,0 +1,16 @@
+
+{
+  "appId": "com.screencall.app",
+  "appName": "Screen Call",
+  "webDir": "public",
+  "server": {
+    "url": "https://screen-call.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "screen-call.onrender.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
