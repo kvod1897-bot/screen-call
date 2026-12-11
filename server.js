@@ -16,6 +16,7 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 
 const moderation = new Map();
 const reports = new Map();
+const adminAudit = [];
 let firebaseAdminAuth = null;
 let firebaseAdminMessaging = null;
 const pushTokens = new Map();
@@ -192,6 +193,55 @@ app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
 app.get('/admin/api/reports', requireAdmin, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ reports: [...reports.values()].map(report => ({ ...report, strikes: Number(moderation.get(report.targetUid)?.strikes || 0) })).sort((a, b) => b.createdAt - a.createdAt), role: _req.adminRole });
+});
+
+function recordAdminChatAccess(req, kind, details) {
+  adminAudit.push({ at: Date.now(), role: req.adminRole, kind, details: String(details || '').slice(0, 160) });
+  if (adminAudit.length > 500) adminAudit.splice(0, adminAudit.length - 500);
+  save();
+}
+
+// Полный каталог личных переписок доступен только главному администратору.
+app.get('/admin/api/chats', requireAdmin, (req, res) => {
+  if (req.adminRole !== 'admin') return res.status(403).json({ error: 'Каталог личных переписок доступен только главному администратору. Младший администратор видит только чаты по жалобам.' });
+  const chats = [];
+  for (const [key, messages] of conversations) {
+    const [a, b] = key.split('::');
+    if (!a || !b || !Array.isArray(messages) || !messages.length) continue;
+    const last = messages[messages.length - 1];
+    chats.push({ key, participants: [a, b], count: messages.length, lastAt: last?.at || null, preview: String(last?.text || '').slice(0, 120) });
+  }
+  chats.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ chats });
+});
+
+// Младший администратор может открыть только переписку участников конкретной жалобы.
+app.get('/admin/api/report-chat/:reportId', requireAdmin, (req, res) => {
+  const report = reports.get(String(req.params.reportId || ''));
+  if (!report) return res.status(404).json({ error: 'Жалоба не найдена.' });
+  const key = chatKey(report.reporterNickname, report.targetNickname);
+  const messages = conversations.get(key) || [];
+  recordAdminChatAccess(req, 'report-chat', req.params.reportId);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ participants: [report.reporterNickname, report.targetNickname], messages: messages.slice(-MAX_MESSAGES_PER_CHAT) });
+});
+
+// Только главный администратор может открывать произвольный личный чат из каталога.
+app.get('/admin/api/chat', requireAdmin, (req, res) => {
+  if (req.adminRole !== 'admin') return res.status(403).json({ error: 'Нет доступа к произвольным перепискам.' });
+  const a = cleanNick(req.query.a), b = cleanNick(req.query.b);
+  if (!a || !b || a === b) return res.status(400).json({ error: 'Некорректные участники чата.' });
+  const messages = conversations.get(chatKey(a, b)) || [];
+  recordAdminChatAccess(req, 'direct-chat', a + ' / ' + b);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ participants: [a, b], messages: messages.slice(-MAX_MESSAGES_PER_CHAT) });
+});
+
+app.get('/admin/api/audit', requireAdmin, (req, res) => {
+  if (req.adminRole !== 'admin') return res.status(403).json({ error: 'Журнал доступен только главному администратору.' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ entries: adminAudit.slice(-100).reverse() });
 });
 
 app.post('/admin/api/moderation', requireAdmin, (req, res) => {
@@ -478,6 +528,7 @@ function getUser(nick) {
     }
 
     for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
+    if (Array.isArray(raw._adminAudit)) adminAudit.push(...raw._adminAudit.slice(-500));
     for (const [uid, value] of Object.entries(raw._moderation || {})) if (value && typeof value === 'object') moderation.set(uid, value);
     for (const [uid, value] of Object.entries(raw._pushTokens || {})) if (Array.isArray(value)) pushTokens.set(uid, value.slice(0, 10));
     for (const [key, list] of Object.entries(raw._messages || {})) {
@@ -510,6 +561,7 @@ function save() {
     out._messages = Object.fromEntries(conversations);
     out._groups = Object.fromEntries(groups);
     out._reports = Object.fromEntries(reports);
+    out._adminAudit = adminAudit.slice(-500);
     out._moderation = Object.fromEntries(moderation);
     out._pushTokens = Object.fromEntries(pushTokens);
     fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
