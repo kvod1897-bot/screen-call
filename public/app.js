@@ -17,6 +17,13 @@ const volumeEl = $('volume');
 const motionChk = $('motion');
 const sysChk = $('sys-audio');
 const friendsEl = $('friends');
+const chatPanel = $('chat-panel');
+const chatTitle = $('chat-title');
+const chatMessagesEl = $('chat-messages');
+const chatForm = $('chat-form');
+const chatInput = $('chat-input');
+const chatCloseBtn = $('chat-close');
+const chatNotificationsBtn = $('chat-notifications-btn');
 const callStateEl = $('call-state');
 const overlay = $('overlay');
 const loginError = $('login-error');
@@ -93,6 +100,8 @@ const cleanNick = (s) =>
 
 let me = '';
 let friends = [];
+let selectedChat = null;
+let chatMessages = [];
 
 let call = {
   active: false,
@@ -149,6 +158,83 @@ function toast(text) {
 function setStatus(text, kind = '') {
   statusEl.textContent = text;
   statusEl.dataset.kind = kind;
+}
+
+function showNotification(title, body, tag = 'screen-call') {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const notification = new Notification(title, {
+      body,
+      tag,
+      icon: '/favicon.ico',
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+      if (selectedChat) chatInput.focus();
+    };
+  } catch (e) {
+    console.warn('Не удалось показать уведомление:', e);
+  }
+}
+
+async function enableNotifications() {
+  if (!('Notification' in window)) {
+    toast('Уведомления не поддерживаются этим приложением');
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    toast(permission === 'granted'
+      ? 'Уведомления включены'
+      : 'Разреши уведомления в настройках браузера');
+  } catch (e) {
+    toast('Не удалось включить уведомления');
+  }
+}
+
+function formatMessageTime(timestamp) {
+  try {
+    return new Date(timestamp).toLocaleTimeString([], {
+      hour: '2-digit', minute: '2-digit'
+    });
+  } catch {
+    return '';
+  }
+}
+
+function renderChatMessages() {
+  chatMessagesEl.replaceChildren();
+  if (!chatMessages.length) {
+    const empty = document.createElement('p');
+    empty.className = 'chat-empty';
+    empty.textContent = 'Сообщений пока нет. Напиши первым!';
+    chatMessagesEl.append(empty);
+    return;
+  }
+
+  for (const message of chatMessages) {
+    const item = document.createElement('div');
+    item.className = 'chat-message' + (message.from === me ? ' mine' : '');
+    const body = document.createElement('span');
+    body.textContent = message.text;
+    const meta = document.createElement('small');
+    meta.className = 'chat-meta';
+    meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
+    item.append(body, meta);
+    chatMessagesEl.append(item);
+  }
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
+function openChat(friendName) {
+  selectedChat = friendName;
+  chatMessages = [];
+  chatTitle.textContent = `Чат с ${friendName}`;
+  chatPanel.hidden = false;
+  renderChatMessages();
+  socket.emit('chat-history', friendName);
+  chatInput.focus();
 }
 
 function setRemoteScreen(on) {
@@ -892,6 +978,7 @@ socket.on('calling', ({ to }) => {
 });
 
 socket.on('incoming-call', ({ callId, from }) => {
+  showNotification('Входящий звонок', `${from} звонит тебе`, `call-${from}`);
   if (call.active) {
     socket.emit('call-decline', { callId });
     return;
@@ -964,6 +1051,33 @@ socket.on('call-started', async ({ peer, initiator }) => {
   }
 });
 
+socket.on('chat-history', ({ peer, messages }) => {
+  if (peer !== selectedChat || !Array.isArray(messages)) return;
+  chatMessages = messages;
+  renderChatMessages();
+});
+
+socket.on('chat-message', (message) => {
+  if (!message || typeof message.text !== 'string') return;
+  if (message.from === me) {
+    if (selectedChat === message.to && !chatMessages.some((m) => m.id === message.id)) {
+      chatMessages.push(message);
+      renderChatMessages();
+    }
+    return;
+  }
+
+  if (selectedChat === message.from) {
+    if (!chatMessages.some((m) => m.id === message.id)) {
+      chatMessages.push(message);
+      renderChatMessages();
+    }
+  } else {
+    toast(`Новое сообщение от ${message.from}`);
+    showNotification(`Сообщение от ${message.from}`, message.text, `message-${message.from}`);
+  }
+});
+
 socket.on('call-ended', ({ reason }) => {
   localEnd(
     reason === 'peer-left'
@@ -1010,6 +1124,12 @@ function renderFriends() {
     name.className = 'fname';
     name.textContent = f.name;
 
+    const chatB = document.createElement('button');
+
+    chatB.className = 'mini ghost chat-open';
+    chatB.textContent = 'Чат';
+    chatB.onclick = () => openChat(f.name);
+
     const callB = document.createElement('button');
 
     callB.className = 'mini primary';
@@ -1032,7 +1152,7 @@ function renderFriends() {
       socket.emit('remove-friend', f.name);
     };
 
-    li.append(dot, name, callB, delB);
+    li.append(dot, name, chatB, callB, delB);
 
     friendsEl.append(li);
   }
@@ -1234,6 +1354,21 @@ hangupBtn.addEventListener('click', () => {
 
 shareBtn.addEventListener('click', startShare);
 micBtn.addEventListener('click', toggleMic);
+
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!selectedChat || !text) return;
+  socket.emit('chat-send', { to: selectedChat, text });
+  chatInput.value = '';
+});
+
+chatCloseBtn.addEventListener('click', () => {
+  selectedChat = null;
+  chatPanel.hidden = true;
+});
+
+chatNotificationsBtn.addEventListener('click', enableNotifications);
 
 sysChk.addEventListener('change', () => {
   applyLocalTracks();
