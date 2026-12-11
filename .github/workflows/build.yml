@@ -76,7 +76,7 @@ jobs:
               if name not in content:
                   content = content.replace(
                       '<application',
-                      permission + '\\n    <application',
+                      permission + '\n    <application',
                       1
                   )
           manifest.write_text(content, encoding="utf-8")
