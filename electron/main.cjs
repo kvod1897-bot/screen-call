@@ -1,4 +1,3 @@
-
 const { app, BrowserWindow, session, desktopCapturer } = require('electron');
 
 const APP_URL = 'https://screen-call.onrender.com';
@@ -37,19 +36,44 @@ app.whenReady().then(() => {
     }
   );
 
+  // Choose a real monitor first. The previous code selected sources[0],
+  // which could be the app window instead of the desktop on Windows.
   session.defaultSession.setDisplayMediaRequestHandler(
-    async (_request, callback) => {
+    async (request, callback) => {
       try {
         const sources = await desktopCapturer.getSources({
-          types: ['screen', 'window']
+          types: ['screen', 'window'],
+          thumbnailSize: { width: 1, height: 1 },
+          fetchWindowIcons: false
         });
 
-        if (sources.length > 0) {
-          callback({ video: sources[0] });
-        } else {
+        const screenSource = sources.find((source) =>
+          String(source.id).startsWith('screen:')
+        );
+
+        const selectedSource = screenSource || sources.find((source) =>
+          String(source.id).startsWith('window:')
+        );
+
+        if (!selectedSource) {
+          console.error('Screen capture: no desktop/window sources available');
           callback({});
+          return;
         }
-      } catch {
+
+        console.log('Screen capture source selected:', selectedSource.id);
+
+        const response = { video: selectedSource };
+
+        // Windows loopback audio is optional and only requested when the
+        // browser asks for audio. Video capture still works without it.
+        if (request.audioRequested && process.platform === 'win32') {
+          response.audio = 'loopback';
+        }
+
+        callback(response);
+      } catch (error) {
+        console.error('Screen capture setup failed:', error);
         callback({});
       }
     }
@@ -69,4 +93,3 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
-
