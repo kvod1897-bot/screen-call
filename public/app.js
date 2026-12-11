@@ -615,14 +615,15 @@ async function applyLocalTracks() {
 
 async function ensureMic() {
   if (!micStream) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Браузер приложения не поддерживает доступ к микрофону');
+    }
+
+    // Start with the simplest Android WebView-compatible audio request.
+    // Advanced constraints can make some Android devices reject the audio source.
     micStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        sampleRate: 48000,
-        channelCount: 1,
-      },
+      audio: true,
+      video: false,
     });
 
     micStream.getAudioTracks()[0].addEventListener('ended', () => {
