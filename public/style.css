@@ -221,3 +221,47 @@ body[data-bubbles="light"] .workspace-chat-form button{color:#fff}
 .profile-mini{padding:8px;border-radius:12px;color:#fff;min-height:54px}
 .profile-mini.profile-bg-light{color:#202633}
 .profile-settings-card input[type="file"]{width:100%;padding:9px;border:1px dashed var(--line);border-radius:10px;background:#0d131d;color:var(--muted);font:inherit}
+
+
+/* Дополнительные Discord-подобные рамки профиля */
+.avatar-badge.frame-diamond{border:3px solid transparent;background:linear-gradient(#263348,#263348) padding-box,linear-gradient(135deg,#d9f7ff,#65cfff,#8a7cff,#ffffff) border-box;box-shadow:0 0 12px #71cfff88}
+.avatar-badge.frame-orbit{border:3px solid #9a8cff;box-shadow:0 0 0 3px #9a8cff44,0 0 14px #8877ff99}
+.avatar-badge.frame-flame{border:3px solid #ff8a36;box-shadow:0 0 7px #ff5b2e,0 0 15px #ff9a3d99}
+.avatar-badge.frame-discord{border:3px solid #5865f2;box-shadow:0 0 0 3px #5865f244,0 0 12px #5865f288}
+
+/* Светлая тема всего приложения */
+body[data-theme="light"]{--bg:#edf0f5;--panel:#ffffff;--line:#d8deea;--text:#202635;--muted:#687386;background-color:var(--bg);color:var(--text)}
+body[data-theme="light"] .topbar{background:rgba(255,255,255,.92);border-color:#d8deea}
+body[data-theme="light"] .status{border-color:#d8deea}
+body[data-theme="light"] .block,body[data-theme="light"] .card{background:rgba(255,255,255,.96);color:#202635;border-color:#d8deea}
+body[data-theme="light"] button{background:#f1f3f8;color:#273044;border-color:#d8deea}
+body[data-theme="light"] button:hover:not(:disabled){background:#e5eaf3}
+body[data-theme="light"] button.primary{background:#4f75df;color:#fff;border-color:transparent}
+body[data-theme="light"] button.ghost{background:transparent}
+body[data-theme="light"] input,body[data-theme="light"] textarea,body[data-theme="light"] select,
+body[data-theme="light"] .card input,body[data-theme="light"] .profile-settings-card select,
+body[data-theme="light"] .profile-settings-card input[type="file"]{background:#fff;color:#202635;border-color:#d3d9e5}
+body[data-theme="light"] .chat-messages{background:#f6f7fb;border-color:#d8deea}
+body[data-theme="light"] .chat-message{background:#e9edf5;color:#202635}
+body[data-theme="light"] .chat-message.mine{background:#dce7ff;color:#20345b}
+body[data-theme="light"] .friend{background:#fff;border-color:#d8deea;color:#202635}
+body[data-theme="light"] .chat-workspace{background:#f4f5f9}
+body[data-theme="light"] .server-rail{background:#e7eaf1;border-color:#d8deea}
+body[data-theme="light"] .rail-button{background:#d8deea;color:#30394c}
+body[data-theme="light"] .rail-button:hover,body[data-theme="light"] .rail-button.active{background:#5865f2;color:#fff}
+body[data-theme="light"] .channel-sidebar{background:#f0f2f7;border-color:#d8deea;color:#273044}
+body[data-theme="light"] .workspace-main{background:#fff;color:#202635}
+body[data-theme="light"] .workspace-header{border-color:#d8deea}
+body[data-theme="light"] .workspace-messages{background:#fff}
+body[data-theme="light"] .workspace-message{background:#edf0f6;color:#202635;border-color:#dce1eb}
+body[data-theme="light"] .workspace-message.mine{background:#dce7ff;color:#20345b}
+body[data-theme="light"] .workspace-message small{color:#69758a}
+body[data-theme="light"] .workspace-chat-form{background:#fff;border-color:#d8deea}
+body[data-theme="light"] .workspace-chat-form input{background:#f7f8fb;color:#202635;border-color:#d8deea}
+body[data-theme="light"] .workspace-welcome{color:#687386}
+body[data-theme="light"] .channel-item,body[data-theme="light"] .dm-item{color:#30394c}
+body[data-theme="light"] .toast{background:#fff;color:#202635;border-color:#d8deea;box-shadow:0 8px 28px #18243a22}
+body[data-theme="light"] .profile-settings-card .hint{color:#687386}
+body[data-theme="light"] .profile-settings-card .avatar-choices button.selected,
+body[data-theme="light"] .profile-settings-card .frame-choices button.selected{background:#e2eaff;color:#24418a}
+.profile-bg-custom{background-size:cover;background-position:center}
