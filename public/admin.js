@@ -90,6 +90,54 @@ function renderFirebaseUsers(){
     row.append(main,details,actions);root.append(row);
   }
 }
+function renderTranscript(container, data){
+  container.replaceChildren();container.hidden=false;
+  const heading=document.createElement('h3');heading.textContent='Переписка: '+(data.participants||[]).join(' ↔ ');container.append(heading);
+  const messages=data.messages||[];
+  if(!messages.length){const empty=document.createElement('p');empty.className='muted-text';empty.textContent='Сохранённых сообщений нет.';container.append(empty);return;}
+  for(const msg of messages){
+    const line=document.createElement('article');line.className='chat-excerpt-line';
+    const meta=document.createElement('strong');meta.textContent=(msg.from||'Участник')+' · '+date(msg.at);
+    const body=document.createElement('p');body.textContent=msg.text||'';
+    line.append(meta,body);container.append(line);
+  }
+}
+async function openReportChat(reportId){
+  try{
+    const data=await api('/admin/api/report-chat/'+encodeURIComponent(reportId));
+    const box=document.createElement('div');box.className='chat-transcript';
+    renderTranscript(box,data);
+    const reportCard=[...$('reports-list').children].find(card=>card.dataset.reportId===reportId);
+    if(reportCard){const old=reportCard.querySelector('.chat-transcript');old?.remove();reportCard.append(box);}
+  }catch(error){alert(error.message);}
+}
+async function loadChats(){
+  if(currentRole!=='admin')return;
+  const root=$('chats-list');root.replaceChildren();
+  try{
+    const data=await api('/admin/api/chats');
+    if(!data.chats?.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Сохранённых личных переписок пока нет.';root.append(empty);return;}
+    for(const chat of data.chats){
+      const row=document.createElement('article');row.className='user';
+      const name=document.createElement('strong');name.textContent=chat.participants.join(' ↔ ');
+      const meta=document.createElement('div');meta.className='user-details';meta.textContent=chat.count+' сообщений · последнее: '+date(chat.lastAt)+' · '+(chat.preview||'');
+      const open=document.createElement('button');open.className='button primary';open.textContent='Открыть переписку';
+      open.onclick=async()=>{
+        try{const params=new URLSearchParams({a:chat.participants[0],b:chat.participants[1]});const transcript=await api('/admin/api/chat?'+params.toString());renderTranscript($('chat-transcript'),transcript);}
+        catch(error){alert(error.message);}
+      };
+      row.append(name,meta,open);root.append(row);
+    }
+  }catch(error){const empty=document.createElement('div');empty.className='empty';empty.textContent=error.message;root.append(empty);}
+}
+async function loadAudit(){
+  if(currentRole!=='admin')return;
+  try{
+    const data=await api('/admin/api/audit');const root=$('audit-list');root.replaceChildren();
+    if(!data.entries?.length){root.textContent='Записей пока нет.';return;}
+    for(const entry of data.entries){const row=document.createElement('div');row.className='user-details';row.textContent=date(entry.at)+' · '+entry.role+' · '+entry.kind+' · '+entry.details;root.append(row);}
+  }catch(error){$('audit-list').textContent=error.message;}
+}
 function renderReports(){
   const root=$('reports-list');root.replaceChildren();
   const pending=cachedReports.filter(r=>r.status==='pending');
@@ -100,7 +148,9 @@ function renderReports(){
     const title=document.createElement('div');title.className='report-title';
     const target=document.createElement('strong');target.textContent=report.targetNickname+' — '+report.reason;
     const state=document.createElement('span');state.className='pill '+(report.status==='pending'?'warn':'muted');state.textContent=report.status==='pending'?'Новая':report.status==='needs_admin'?'Передана главному':report.status==='actioned'?'Приняты меры':report.status==='dismissed'?'Закрыта':'Рассмотрена';title.append(target,state);
+    card.dataset.reportId=report.id;
     const details=document.createElement('div');details.className='user-details';const targetAccount=firebaseUsers.find(u=>u.uid===report.targetUid);details.textContent='От: '+report.reporterNickname+' · подтверждённых жалоб: '+(report.strikes ?? targetAccount?.strikes ?? 0)+' · '+date(report.createdAt)+(report.details?' · Дополнительно: '+report.details:'');
+    const viewChat=document.createElement('button');viewChat.className='button';viewChat.textContent='Посмотреть переписку по жалобе';viewChat.onclick=()=>openReportChat(report.id);card.append(viewChat);
     if(report.chatExcerpt?.length){
       const chat=document.createElement('details');chat.className='report-chat';
       const summary=document.createElement('summary');summary.textContent='Контекст переписки из жалобы ('+report.chatExcerpt.length+' сообщений)';chat.append(summary);
@@ -196,6 +246,7 @@ async function refresh(){
     cachedUsers=overview.users||[];currentRole=overview.role||currentRole;
     $('role-label').textContent=currentRole==='admin'?'Главный администратор · полный доступ':'Младший администратор · только рассмотрение жалоб';
     $('accounts-section').hidden=currentRole!=='admin';$('users-section').hidden=currentRole!=='admin';$('builds-section').hidden=currentRole!=='admin';
+    $('chats-section').hidden=currentRole!=='admin';$('audit-section').hidden=currentRole!=='admin';
     $('total-users').textContent=overview.stats.registeredAccounts ?? overview.stats.totalUsers;
     $('online-users').textContent=overview.stats.onlineUsers;
     $('active-calls').textContent=overview.stats.activeCalls+' / '+overview.stats.pendingCalls;
@@ -203,6 +254,7 @@ async function refresh(){
     $('users-updated').textContent='Обновлено: '+date(overview.generatedAt);
     renderUsers();
     await loadModerationData();
+    if(currentRole==='admin'){await loadChats();await loadAudit();}
     $('connection').textContent='Сервер доступен';$('connection').className='pill ok';
   }catch(error){
     $('connection').textContent='Нет доступа';$('connection').className='pill bad';
@@ -263,3 +315,4 @@ $('logout').addEventListener('click',logout);
 $('refresh').addEventListener('click',refresh);
 $('search').addEventListener('input',renderUsers);
 $('firebase-search').addEventListener('input',renderFirebaseUsers);
+$('chats-refresh').addEventListener('click',()=>{loadChats();loadAudit();});
