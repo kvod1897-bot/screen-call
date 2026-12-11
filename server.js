@@ -141,7 +141,7 @@ app.get('/admin/api/firebase-users', requireAdmin, async (_req, res) => {
     } while (pageToken && users.length < 20000);
     const nickByUid = new Map([...registry.entries()].filter(([, u]) => u.ownerUid).map(([nickname, u]) => [u.ownerUid, nickname]));
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ users: users.map(user => ({ ...user, nickname: nickByUid.get(user.uid) || '' })), truncated: !!pageToken });
+    res.json({ users: users.map(user => ({ ...user, nickname: nickByUid.get(user.uid) || '', moderation: moderation.get(user.uid) || null })), truncated: !!pageToken });
   } catch (error) { res.status(502).json({ error: 'Не удалось получить аккаунты Firebase: ' + error.message }); }
 });
 
