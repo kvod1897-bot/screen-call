@@ -502,7 +502,7 @@ const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾
 const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light']);
 const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow']);
 function sanitizeProfile(value = {}) {
-  return { avatar: PROFILE_AVATARS.has(value.avatar) ? value.avatar : '🙂', background: PROFILE_BACKGROUNDS.has(value.background) ? value.background : 'midnight', frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none', bubbles: value.bubbles === 'light' ? 'light' : 'dark' };
+  return { avatar: PROFILE_AVATARS.has(value.avatar) ? value.avatar : (typeof value.avatar === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.avatar) && value.avatar.length <= 140000 ? value.avatar : '🙂'), background: PROFILE_BACKGROUNDS.has(value.background) ? value.background : 'midnight', frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none', bubbles: value.bubbles === 'light' ? 'light' : 'dark' };
 }
 
 function getUser(nick) {
