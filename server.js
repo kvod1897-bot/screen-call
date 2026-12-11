@@ -51,7 +51,7 @@ function requireAdmin(req, res, next) {
 }
 
 app.get('/admin/api/overview', requireAdmin, (_req, res) => {
-  const users = [...registry.entries()].map(([nickname, user]) => ({
+  const users = [...registry.entries()].filter(([, user]) => !!user.ownerUid).map(([nickname, user]) => ({
     nickname,
     online: !!user.socketId,
     lastSeen: user.lastSeen || null,
