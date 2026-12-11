@@ -155,7 +155,7 @@ async function refresh(){
     cachedUsers=overview.users||[];currentRole=overview.role||currentRole;
     $('role-label').textContent=currentRole==='admin'?'Главный администратор · полный доступ':'Младший администратор · только рассмотрение жалоб';
     $('accounts-section').hidden=currentRole!=='admin';$('users-section').hidden=currentRole!=='admin';$('builds-section').hidden=currentRole!=='admin';
-    $('total-users').textContent=overview.stats.totalUsers;
+    $('total-users').textContent=overview.stats.registeredAccounts ?? overview.stats.totalUsers;
     $('online-users').textContent=overview.stats.onlineUsers;
     $('active-calls').textContent=overview.stats.activeCalls+' / '+overview.stats.pendingCalls;
     $('groups-count').textContent=overview.stats.groups;
