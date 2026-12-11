@@ -12,7 +12,11 @@ import { Server } from 'socket.io';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
-const DATA_FILE = path.join(__dirname, 'data.json');
+// Render: укажи DATA_DIR=/var/data и подключи Persistent Disk с mount path /var/data.
+// Локально оставляем data.json рядом с сервером для совместимости со старой базой.
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const DATA_FILE = path.join(DATA_DIR, 'data.json');
 
 const moderation = new Map();
 const reports = new Map();
@@ -536,7 +540,7 @@ function getUser(nick) {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
 
     for (const [nick, v] of Object.entries(raw)) {
-      if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens'].includes(nick)) continue;
+      if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens', '_adminAudit'].includes(nick)) continue;
       const clean = cleanNick(nick);
       if (!clean) continue;
       const u = getUser(clean);
@@ -567,27 +571,49 @@ function getUser(nick) {
 })();
 
 let saveTimer = null;
+let saveInProgress = false;
+
+function writeDatabase() {
+  const out = {};
+
+  for (const [nick, u] of registry) {
+    if (u.friends.size || u.ownerUid) {
+      out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
+    }
+  }
+
+  out._messages = Object.fromEntries(conversations);
+  out._groups = Object.fromEntries(groups);
+  out._reports = Object.fromEntries(reports);
+  out._adminAudit = adminAudit.slice(-500);
+  out._moderation = Object.fromEntries(moderation);
+  out._pushTokens = Object.fromEntries(pushTokens);
+
+  // Атомарная запись: при перезапуске не остаётся наполовину записанного JSON.
+  const tempFile = DATA_FILE + '.tmp';
+  try {
+    fs.writeFileSync(tempFile, JSON.stringify(out, null, 2), 'utf8');
+    fs.renameSync(tempFile, DATA_FILE);
+    return true;
+  } catch (error) {
+    console.error('Не удалось сохранить базу данных:', error.message);
+    try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch {}
+    return false;
+  }
+}
+
+function flushSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  return writeDatabase();
+}
 
 function save() {
-  clearTimeout(saveTimer);
-
+  if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const out = {};
-
-    for (const [nick, u] of registry) {
-      if (u.friends.size || u.ownerUid) {
-        out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
-      }
-    }
-
-    out._messages = Object.fromEntries(conversations);
-    out._groups = Object.fromEntries(groups);
-    out._reports = Object.fromEntries(reports);
-    out._adminAudit = adminAudit.slice(-500);
-    out._moderation = Object.fromEntries(moderation);
-    out._pushTokens = Object.fromEntries(pushTokens);
-    fs.writeFile(DATA_FILE, JSON.stringify(out, null, 2), () => {});
-  }, 300);
+    saveTimer = null;
+    writeDatabase();
+  }, 250);
 }
 
 const isOnline = (nick) => !!registry.get(nick)?.socketId;
@@ -1213,3 +1239,12 @@ function listen(port, attempt = 0) {
 }
 
 listen(BASE_PORT);
+
+// Render отправляет SIGTERM при деплое. Сбрасываем отложенные изменения перед остановкой.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    flushSave();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  });
+}
