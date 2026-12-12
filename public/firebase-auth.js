@@ -1,5 +1,4 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getMessaging, getToken } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js';
 import {
   getAuth,
   setPersistence,
@@ -30,29 +29,32 @@ if (configured) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   auth.languageCode = 'ru';
-  let persistenceConfigured = false;
-  try {
-    // Основное хранилище: IndexedDB — сохраняет сессию между перезапусками.
-    await setPersistence(auth, indexedDBLocalPersistence);
-    persistenceConfigured = true;
-  } catch (indexedDbError) {
-    console.warn('IndexedDB недоступна, пробуем localStorage:', indexedDbError);
+  // Do not block module initialization while browser storage is being configured.
+  void (async () => {
+    let persistenceConfigured = false;
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      // Основное хранилище: IndexedDB — сохраняет сессию между перезапусками.
+      await setPersistence(auth, indexedDBLocalPersistence);
       persistenceConfigured = true;
-    } catch (localStorageError) {
-      console.warn('LocalStorage недоступен, пробуем временную сессию:', localStorageError);
+    } catch (indexedDbError) {
+      console.warn('IndexedDB недоступна, пробуем localStorage:', indexedDbError);
       try {
-        await setPersistence(auth, inMemoryPersistence);
+        await setPersistence(auth, browserLocalPersistence);
         persistenceConfigured = true;
-      } catch (memoryError) {
-        console.error('Не удалось настроить хранилище авторизации:', memoryError);
+      } catch (localStorageError) {
+        console.warn('LocalStorage недоступен, пробуем временную сессию:', localStorageError);
+        try {
+          await setPersistence(auth, inMemoryPersistence);
+          persistenceConfigured = true;
+        } catch (memoryError) {
+          console.error('Не удалось настроить хранилище авторизации:', memoryError);
+        }
       }
     }
-  }
-  if (!persistenceConfigured) {
-    console.error('Не удалось настроить хранилище авторизации.');
-  }
+    if (!persistenceConfigured) {
+      console.error('Не удалось настроить хранилище авторизации.');
+    }
+  })();
   onAuthStateChanged(auth, (user) => {
     currentUser = user;
     window.dispatchEvent(new CustomEvent('screen-call-auth-state', { detail: user }));
@@ -146,6 +148,7 @@ window.ScreenCallAuth = {
     const pushConfig = await configResponse.json();
     if (!pushConfig.vapidKey) throw new Error('На сервере ещё не задан FCM_WEB_VAPID_KEY.');
     const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const { getMessaging, getToken } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js');
     const messaging = getMessaging(auth.app);
     const token = await getToken(messaging, { vapidKey: pushConfig.vapidKey, serviceWorkerRegistration: registration });
     if (!token) throw new Error('Firebase не выдал push-токен. Проверь настройки Web Push.');
