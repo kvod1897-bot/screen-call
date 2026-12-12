@@ -14,6 +14,7 @@ import {
   reload
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { firebaseConfig } from './firebase-config.js';
+import { PushNotifications as CapacitorPushNotifications } from '@capacitor/push-notifications';
 
 const required = ['apiKey', 'authDomain', 'projectId', 'appId'];
 const configured = required.every((key) =>
@@ -97,19 +98,9 @@ window.ScreenCallAuth = {
       window.Capacitor?.isNativePlatform?.() === true ||
       window.Capacitor?.getPlatform?.() === 'android';
     const platform = isNativeAndroid ? 'android' : 'web';
-    let nativePush = window.Capacitor?.Plugins?.PushNotifications;
-
-    // Capacitor 7 plugins are registered as ES modules; the old global Plugins
-    // collection is not guaranteed to contain them.
-    if (platform === 'android' && !nativePush) {
-      try {
-        const pushModule = await import('https://esm.sh/@capacitor/push-notifications@7.0.2?external=@capacitor/core');
-        nativePush = pushModule.PushNotifications;
-      } catch (error) {
-        console.error('Не удалось загрузить Capacitor Push Notifications:', error);
-        throw new Error('Не удалось загрузить модуль push-уведомлений. Проверь подключение к интернету и обнови приложение.');
-      }
-    }
+    // Импортируем нативный Capacitor-плагин статически через import map.
+    // Это гарантирует, что JS-прокси зарегистрирован до нажатия кнопки.
+    const nativePush = platform === 'android' ? CapacitorPushNotifications : null;
     const saveToken = async (deviceToken, devicePlatform) => {
       const idToken = await auth.currentUser.getIdToken();
       const response = await fetch('/api/push/register', {
