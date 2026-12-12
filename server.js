@@ -17,6 +17,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
+const LEGACY_DATA_FILE = path.join(__dirname, 'data.json');
 
 const moderation = new Map();
 const reports = new Map();
@@ -537,7 +538,11 @@ function getUser(nick) {
 // Друзья переживают перезапуск сервера.
 (function load() {
   try {
-    const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    // Если подключили Persistent Disk впервые, переносим старую базу из каталога приложения.
+    const sourceFile = fs.existsSync(DATA_FILE)
+      ? DATA_FILE
+      : (DATA_FILE !== LEGACY_DATA_FILE && fs.existsSync(LEGACY_DATA_FILE) ? LEGACY_DATA_FILE : DATA_FILE);
+    const raw = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
 
     for (const [nick, v] of Object.entries(raw)) {
       if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens', '_adminAudit'].includes(nick)) continue;
@@ -565,6 +570,10 @@ function getUser(nick) {
     }
 
     console.log(`  профилей в базе: ${registry.size}`);
+    if (sourceFile === LEGACY_DATA_FILE && sourceFile !== DATA_FILE) {
+      console.log('  найдена старая база data.json — переношу её на Persistent Disk');
+      if (!writeDatabase()) console.error('  не удалось перенести старую базу на Persistent Disk');
+    }
   } catch {
     console.log('  база пустая — первый запуск');
   }
