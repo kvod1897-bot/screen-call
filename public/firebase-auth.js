@@ -103,7 +103,7 @@ window.ScreenCallAuth = {
     // collection is not guaranteed to contain them.
     if (platform === 'android' && !nativePush) {
       try {
-        const pushModule = await import('https://esm.sh/@capacitor/push-notifications@7.0.2?bundle');
+        const pushModule = await import('https://esm.sh/@capacitor/push-notifications@7.0.2?external=@capacitor/core');
         nativePush = pushModule.PushNotifications;
       } catch (error) {
         console.error('Не удалось загрузить Capacitor Push Notifications:', error);
@@ -122,6 +122,17 @@ window.ScreenCallAuth = {
 
     if (platform === 'android') {
       if (!nativePush) throw new Error('Push-модуль не найден. Установи новую версию Android-приложения.');
+      // FCM messages from the server use the "messages" channel on Android 8+.
+      if (typeof nativePush.createChannel === 'function') {
+        await nativePush.createChannel({
+          id: 'messages',
+          name: 'Сообщения',
+          description: 'Новые сообщения Screen Call',
+          importance: 5,
+          sound: 'default',
+          vibration: true
+        });
+      }
       const permission = await nativePush.requestPermissions();
       if (permission.receive !== 'granted') throw new Error('Разреши уведомления Screen Call в настройках Android.');
       return await new Promise(async (resolve, reject) => {
