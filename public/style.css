@@ -265,3 +265,68 @@ body[data-theme="light"] .profile-settings-card .hint{color:#687386}
 body[data-theme="light"] .profile-settings-card .avatar-choices button.selected,
 body[data-theme="light"] .profile-settings-card .frame-choices button.selected{background:#e2eaff;color:#24418a}
 .profile-bg-custom{background-size:cover;background-position:center}
+
+
+/* Новая компоновка Screen Call */
+body{background:radial-gradient(ellipse at 18% 0%,#1d2b46 0%,#0b101a 48%,#080b12 100%);overflow:hidden}
+.topbar{display:none}
+.layout[hidden]{display:none}
+.chat-workspace{position:relative;display:grid;grid-template-columns:76px 270px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr);gap:10px;padding:12px;min-height:0;height:100vh;background:transparent;overflow:hidden}
+.chat-workspace[hidden]{display:none}
+.server-rail,.channel-sidebar,.workspace-main{border:1px solid rgba(148,166,200,.13);border-radius:20px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.2)}
+.server-rail{grid-column:1;grid-row:1 / 3;margin-top:0;background:rgba(13,19,31,.94);padding:12px 8px;gap:12px}
+.channel-sidebar{grid-column:2;grid-row:1 / 3;background:rgba(18,25,39,.96);border-right:1px solid rgba(148,166,200,.13)}
+.workspace-main{grid-column:3;grid-row:1 / 3;background:rgba(16,23,36,.96);border-radius:20px}
+.channel-top{min-height:62px;padding:0 18px;border-color:rgba(148,166,200,.12)}
+.channel-top strong{font-size:15px;letter-spacing:.01em}
+.channel-list{padding:14px 12px;gap:6px}
+.channel-section{padding:13px 10px 6px;color:#8292ad;font-weight:700;font-size:10px;letter-spacing:.12em}
+.channel-item{padding:11px 12px;border-radius:11px;font-size:14px;transition:background .2s,transform .2s,color .2s}
+.channel-item:hover{transform:translateX(3px);background:#27344a}
+.channel-item.active{background:linear-gradient(100deg,#315a94,#263b5d);color:#fff}
+.channel-bottom{margin:10px;padding:10px;border:1px solid rgba(148,166,200,.12);border-radius:16px;background:rgba(7,12,22,.58);gap:9px}
+.profile-card-open{width:100%;display:flex;align-items:center;gap:10px;padding:9px;background:transparent;border:0;text-align:left;border-radius:12px}
+.profile-card-open:hover{background:rgba(255,255,255,.07)}
+.profile-card-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.profile-card-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.profile-card-text small{color:#8796ad;font-size:11px}
+.profile-card-more{color:#8e9bb0;letter-spacing:2px}
+.profile-mini{display:none}
+.profile-actions{width:100%}
+.workspace-header{min-height:66px;padding:10px 22px;border-color:rgba(148,166,200,.12);background:rgba(13,19,31,.38)}
+.workspace-header strong{font-size:16px}
+.workspace-messages{padding:24px clamp(18px,4vw,64px);background:transparent}
+.workspace-chat-form{padding:16px 22px 22px}
+.workspace-chat-form input{border-radius:15px;background:#0d1523;border-color:#2b3850;padding:14px 17px}
+.workspace-chat-form button{border-radius:13px}
+.active-call-banner{grid-column:1 / -1;grid-row:1;z-index:5;display:flex;align-items:center;gap:12px;width:100%;padding:0 20px;border:1px solid #347b62;border-radius:17px;background:linear-gradient(100deg,rgba(18,91,67,.96),rgba(22,67,71,.96));color:#effff8;text-align:left;box-shadow:0 12px 35px #0004;animation:callBannerIn .35s ease both}
+.active-call-banner[hidden]{display:none}
+.call-live-dot{width:9px;height:9px;border-radius:50%;background:#65f0a8;box-shadow:0 0 0 5px #65f0a822,0 0 14px #65f0a8}
+.call-banner-hint{margin-left:auto;color:#c5f5df;font-size:12px}
+.call-banner-chevron{font-size:20px}
+.call-drawer{position:absolute;z-index:8;inset:82px 22px 22px 358px;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid rgba(120,170,220,.25);border-radius:22px;background:rgba(8,13,22,.97);box-shadow:0 24px 80px #000a;animation:drawerIn .32s cubic-bezier(.2,.8,.2,1) both;overflow:auto}
+.call-drawer[hidden]{display:none}
+.call-drawer-top{display:flex;align-items:center;justify-content:space-between}
+.call-stage-slot{flex:1;min-height:220px}
+.call-stage-slot .stage{height:100%;min-height:260px;border-radius:16px}
+.call-controls-slot .block{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;background:transparent;border:0;padding:0;gap:10px}
+.call-controls-slot .block>*{margin:0}
+.call-controls-slot .block>label,.call-controls-slot .hint{display:none}
+.call-controls-slot .block .row{flex:1}
+.call-controls-slot #share-btn,.call-controls-slot #mic-btn,.call-controls-slot #hangup-btn{min-height:42px}
+.profile-settings-card{position:fixed;left:26px;top:15vh;margin:0;transform-origin:top left;box-shadow:0 25px 80px #0009;animation:profileSlide .28s cubic-bezier(.2,.8,.2,1) both}
+#profile-settings.overlay{place-items:start;justify-items:start;padding:0;background:rgba(3,7,14,.48);backdrop-filter:blur(5px)}
+#profile-settings.overlay[hidden]{display:none}
+button,input,select{transition:background .2s,border-color .2s,transform .2s,box-shadow .2s}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button:active:not(:disabled){transform:scale(.97)}
+.workspace-message{animation:messageIn .24s ease both}
+.rail-button{transition:border-radius .2s,background .2s,transform .2s}
+.rail-button:hover{transform:translateY(-2px);border-radius:14px}
+@keyframes drawerIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes profileSlide{from{opacity:0;transform:translateX(-22px) scale(.98)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes callBannerIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes messageIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:850px){.chat-workspace{grid-template-columns:56px 190px minmax(0,1fr);padding:7px;gap:7px}.call-drawer{inset:76px 12px 12px 255px}.profile-settings-card{left:12px;top:10vh;max-height:80vh}}
+@media(max-width:620px){.chat-workspace{grid-template-columns:48px minmax(100px,34vw) minmax(0,1fr);padding:5px;gap:5px}.server-rail{padding:8px 3px}.rail-button{width:38px;height:38px}.channel-bottom{margin:5px;padding:6px}.profile-card-text small,.profile-card-more{display:none}.profile-actions button{font-size:10px;padding:6px 4px}.workspace-header{padding:8px 12px}.workspace-chat-form{padding:8px}.call-drawer{inset:70px 8px 8px 8px}.call-banner-hint{display:none}.profile-settings-card{left:8px;top:8vh;width:min(520px,calc(100vw - 16px))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
