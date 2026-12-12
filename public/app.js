@@ -499,7 +499,7 @@ function formatFileSize(bytes) {
 }
 function renderAttachment(item, attachment) {
   const wrap = document.createElement('div'); wrap.className = 'message-attachment';
-  const imageType = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
+  const imageType = /^image\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
   if (imageType) {
     const image = document.createElement('img'); image.className = 'message-attachment-image'; image.alt = attachment.name || 'Изображение'; image.loading = 'lazy';
     image.addEventListener('click', () => { if (image.src) window.open(image.src, '_blank', 'noopener'); });
@@ -2286,6 +2286,53 @@ async function uploadWorkspaceFile(file, scopeOverride = '') {
   if (!file) return;
   const max = 1024 * 1024 * 1024;
   if (file.size < 1 || file.size > max) throw new Error('Максимальный размер файла — 1 ГБ.');
+  const user = window.ScreenCallAuth?.currentUser();
+  if (!user) throw new Error('Сначала войди в аккаунт.');
+  const scope = scopeOverride || (workspaceMode === 'dm' ? 'direct' : 'group');
+  const body = { scope, name: file.name, size: file.size, contentType: file.type || 'application/octet-stream' };
+  if (scope === 'direct') body.to = activeFriend;
+  else { body.groupId = activeGroupId; if (scope === 'group' || scope === 'channel-avatar') body.channelId = activeChannelId; }
+  const token = await user.getIdToken();
+  const response = await fetch('/api/files/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Не удалось подготовить загрузку.');
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest(); xhr.open('PUT', result.url);
+    Object.entries(result.headers || {}).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = event => { if(event.lengthComputable && workspaceAttachBtn) workspaceAttachBtn.textContent = Math.round(event.loaded/event.total*100)+'%'; };
+    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('Хранилище отклонило файл: HTTP '+xhr.status));
+    xhr.onerror = () => reject(new Error('Ошибка сети при загрузке файла.'));
+    xhr.send(file);
+  });
+  if (scope === 'group-avatar' || scope === 'channel-avatar') {
+    socket.emit('group-media-set', { groupId: activeGroupId, channelId: scope === 'channel-avatar' ? activeChannelId : '', key: result.key });
+    return;
+  }
+  const attachment = { key: result.key, name: file.name, type: file.type || 'application/octet-stream', size: file.size };
+  if (scope === 'direct') socket.emit('chat-send', { to: activeFriend, text: '', attachment });
+  else socket.emit('group-chat-send', { groupId: activeGroupId, channelId: activeChannelId, text: '', attachment });
+}
+workspaceAttachBtn?.addEventListener('click', () => {
+  if (!activeFriend && workspaceMode !== 'group') return toast('Сначала открой чат или текстовый канал.');
+  workspaceFileInput.click();
+});
+workspaceFileInput?.addEventListener('change', async () => {
+  const file = workspaceFileInput.files?.[0]; if (!file) return;
+  workspaceAttachBtn.disabled = true; workspaceAttachBtn.textContent = '0%';
+  try { await uploadWorkspaceFile(file); toast('Файл загружен и отправлен'); }
+  catch(error) { toast(error.message || 'Не удалось отправить файл.'); }
+  finally { workspaceAttachBtn.disabled = false; workspaceAttachBtn.textContent = '📎'; workspaceFileInput.value = ''; }
+});
+groupPhotoBtn?.addEventListener('click', () => chooseWorkspacePhoto('group-avatar'));
+channelPhotoBtn?.addEventListener('click', () => chooseWorkspacePhoto('channel-avatar'));
+function chooseWorkspacePhoto(scope) {
+  const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*';
+  picker.onchange = async () => { const file = picker.files?.[0]; if(!file)return; try { await uploadWorkspaceFile(file, scope); toast('Фото загружено'); } catch(error) { toast(error.message || 'Не удалось загрузить фото.'); } };
+  picker.click();
+}
+async function uploadWorkspaceFile(file, scopeOverride = '') {
+  if (!file) return;
+  if (file.size < 1 || file.size > 1024 * 1024 * 1024) throw new Error('Максимальный размер файла — 1 ГБ.');
   const user = window.ScreenCallAuth?.currentUser();
   if (!user) throw new Error('Сначала войди в аккаунт.');
   const scope = scopeOverride || (workspaceMode === 'dm' ? 'direct' : 'group');
