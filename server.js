@@ -1135,7 +1135,9 @@ io.on('connection', (socket) => {
     const targetId = registry.get(to)?.socketId;
 
     if (!targetId) {
-      return socket.emit('toast', `${to} не в сети`);
+      void sendPushToNickname(to, 'Пропущенный звонок', `${me} пытался тебе позвонить. Нажми, чтобы открыть Screen Call и перезвонить.`, { type: 'missed_call', from: me });
+      socket.emit('call-failed', { to, reason: 'offline' });
+      return;
     }
 
     if (to === me) return;
@@ -1151,6 +1153,7 @@ io.on('connection', (socket) => {
         reason: 'no-answer',
         to,
       });
+      void sendPushToNickname(to, 'Пропущенный звонок', `${me} звонил тебе в Screen Call. Нажми, чтобы открыть приложение и перезвонить.`, { type: 'missed_call', from: me });
 
       io.to(targetId).emit('call-cancelled', { callId });
     }, 45000);
