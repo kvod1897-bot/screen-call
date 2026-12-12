@@ -4,6 +4,23 @@ let tray = null;
 let mainWindow = null;
 let isQuitting = false;
 
+// Разрешаем только один запущенный экземпляр приложения.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    // Повторный запуск просто возвращает уже открытое окно.
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      if (app.isReady()) createWindow();
+      return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+}
+
 const APP_URL = 'https://screen-call.onrender.com';
 const LOAD_TIMEOUT_MS = 25000;
 
@@ -102,7 +119,7 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(() => {
+if (hasSingleInstanceLock) app.whenReady().then(() => {
   app.setName('Screen Call');
   const trayIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2Ij48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSI0IiBmaWxsPSIjNjM3N2ZmIi8+PHBhdGggZD0iTTQgNmg4djRINGoiIGZpbGw9IndoaXRlIi8+PC9zdmc+');
   tray = new Tray(trayIcon);
@@ -112,7 +129,17 @@ app.whenReady().then(() => {
     { type: 'separator' },
     { label: 'Выйти полностью', click: () => { isQuitting = true; app.quit(); } }
   ]));
-  tray.on('double-click', () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } });
+  const showMainWindow = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createWindow();
+      return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  };
+  tray.on('click', showMainWindow);
+  tray.on('double-click', showMainWindow);
 
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback) => {
