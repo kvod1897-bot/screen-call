@@ -9,6 +9,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
+import { neon } from '@neondatabase/serverless';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -17,6 +18,8 @@ const PUBLIC = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
+// Neon PostgreSQL хранит постоянную копию данных отдельно от файлов Render.
+const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const LEGACY_DATA_FILE = path.join(__dirname, 'data.json');
 
 const moderation = new Map();
@@ -535,94 +538,138 @@ function getUser(nick) {
   return u;
 }
 
-// Друзья переживают перезапуск сервера.
-(function load() {
-  try {
-    // Если подключили Persistent Disk впервые, переносим старую базу из каталога приложения.
-    const sourceFile = fs.existsSync(DATA_FILE)
-      ? DATA_FILE
-      : (DATA_FILE !== LEGACY_DATA_FILE && fs.existsSync(LEGACY_DATA_FILE) ? LEGACY_DATA_FILE : DATA_FILE);
-    const raw = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
-
-    for (const [nick, v] of Object.entries(raw)) {
-      if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens', '_adminAudit'].includes(nick)) continue;
-      const clean = cleanNick(nick);
-      if (!clean) continue;
-      const u = getUser(clean);
-      u.ownerUid = typeof v.ownerUid === 'string' ? v.ownerUid : null;
-      if (v.profile && typeof v.profile === 'object') u.profile = sanitizeProfile(v.profile);
-
-      for (const f of v.friends || []) {
-        const friend = cleanNick(f);
-        if (friend) u.friends.add(friend);
-      }
+// Друзья, переписки, группы и профили хранятся в PostgreSQL, если задан DATABASE_URL.
+function applyDatabase(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  for (const [nick, v] of Object.entries(raw)) {
+    if (['_messages', '_groups', '_reports', '_moderation', '_pushTokens', '_adminAudit'].includes(nick)) continue;
+    const clean = cleanNick(nick);
+    if (!clean || !v || typeof v !== 'object') continue;
+    const u = getUser(clean);
+    u.ownerUid = typeof v.ownerUid === 'string' ? v.ownerUid : null;
+    if (v.profile && typeof v.profile === 'object') u.profile = sanitizeProfile(v.profile);
+    for (const f of Array.isArray(v.friends) ? v.friends : []) {
+      const friend = cleanNick(f);
+      if (friend) u.friends.add(friend);
     }
-
-    for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
-    if (Array.isArray(raw._adminAudit)) adminAudit.push(...raw._adminAudit.slice(-500));
-    for (const [uid, value] of Object.entries(raw._moderation || {})) if (value && typeof value === 'object') moderation.set(uid, value);
-    for (const [uid, value] of Object.entries(raw._pushTokens || {})) if (Array.isArray(value)) pushTokens.set(uid, value.slice(0, 10));
-    for (const [key, list] of Object.entries(raw._messages || {})) {
-      if (Array.isArray(list)) conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
-    }
-    for (const [id, group] of Object.entries(raw._groups || {})) {
-      if (group && Array.isArray(group.members) && Array.isArray(group.channels)) groups.set(id, group);
-    }
-
-    console.log(`  профилей в базе: ${registry.size}`);
-    if (sourceFile === LEGACY_DATA_FILE && sourceFile !== DATA_FILE) {
-      console.log('  найдена старая база data.json — переношу её на Persistent Disk');
-      if (!writeDatabase()) console.error('  не удалось перенести старую базу на Persistent Disk');
-    }
-  } catch {
-    console.log('  база пустая — первый запуск');
   }
-})();
+  for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
+  if (Array.isArray(raw._adminAudit)) adminAudit.push(...raw._adminAudit.slice(-500));
+  for (const [uid, value] of Object.entries(raw._moderation || {})) if (value && typeof value === 'object') moderation.set(uid, value);
+  for (const [uid, value] of Object.entries(raw._pushTokens || {})) if (Array.isArray(value)) pushTokens.set(uid, value.slice(0, 10));
+  for (const [key, list] of Object.entries(raw._messages || {})) {
+    if (Array.isArray(list)) conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
+  }
+  for (const [id, group] of Object.entries(raw._groups || {})) {
+    if (group && Array.isArray(group.members) && Array.isArray(group.channels)) groups.set(id, group);
+  }
+}
 
-let saveTimer = null;
-let saveInProgress = false;
-
-function writeDatabase() {
+function createDatabaseSnapshot() {
   const out = {};
-
   for (const [nick, u] of registry) {
     if (u.friends.size || u.ownerUid) {
       out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
     }
   }
-
   out._messages = Object.fromEntries(conversations);
   out._groups = Object.fromEntries(groups);
   out._reports = Object.fromEntries(reports);
   out._adminAudit = adminAudit.slice(-500);
   out._moderation = Object.fromEntries(moderation);
   out._pushTokens = Object.fromEntries(pushTokens);
+  return out;
+}
 
-  // Атомарная запись: при перезапуске не остаётся наполовину записанного JSON.
-  const tempFile = DATA_FILE + '.tmp';
+let saveTimer = null;
+let saveQueue = Promise.resolve();
+
+async function writeDatabase() {
+  const out = createDatabaseSnapshot();
   try {
-    fs.writeFileSync(tempFile, JSON.stringify(out, null, 2), 'utf8');
-    fs.renameSync(tempFile, DATA_FILE);
+    if (sql) {
+      await sql`CREATE TABLE IF NOT EXISTS screen_call_state (
+        id SMALLINT PRIMARY KEY,
+        payload JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`;
+      await sql`INSERT INTO screen_call_state (id, payload, updated_at)
+        VALUES (1, ${JSON.stringify(out)}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE
+        SET payload = EXCLUDED.payload, updated_at = NOW()`;
+    } else {
+      const tempFile = DATA_FILE + '.tmp';
+      try {
+        fs.writeFileSync(tempFile, JSON.stringify(out, null, 2), 'utf8');
+        fs.renameSync(tempFile, DATA_FILE);
+      } catch (error) {
+        try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch {}
+        throw error;
+      }
+    }
     return true;
   } catch (error) {
     console.error('Не удалось сохранить базу данных:', error.message);
-    try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch {}
     return false;
   }
 }
 
-function flushSave() {
+function queueSave() {
+  saveQueue = saveQueue.then(() => writeDatabase()).catch(error => {
+    console.error('Ошибка очереди сохранения:', error.message);
+    return false;
+  });
+  return saveQueue;
+}
+
+async function flushSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
-  return writeDatabase();
+  return queueSave();
 }
 
 function save() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    writeDatabase();
-  }, 250);
+    queueSave();
+  }, 400);
+}
+
+async function loadDatabase() {
+  if (sql) {
+    await sql`CREATE TABLE IF NOT EXISTS screen_call_state (
+      id SMALLINT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    const rows = await sql`SELECT payload FROM screen_call_state WHERE id = 1`;
+    if (rows.length && rows[0].payload) {
+      applyDatabase(rows[0].payload);
+      console.log(`  PostgreSQL подключён; профилей в базе: ${registry.size}`);
+      return;
+    }
+    console.log('  PostgreSQL пустая — проверяю старую локальную базу для первого переноса');
+  }
+
+  const candidates = [...new Set([DATA_FILE, path.join('/var/data', 'data.json'), LEGACY_DATA_FILE])];
+  for (const sourceFile of candidates) {
+    try {
+      if (!fs.existsSync(sourceFile)) continue;
+      const raw = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+      applyDatabase(raw);
+      console.log(`  загружена локальная база; профилей: ${registry.size}`);
+      if (sql) {
+        console.log('  переношу локальную базу в PostgreSQL');
+        if (!(await writeDatabase())) throw new Error('Не удалось записать старую базу в PostgreSQL');
+      }
+      return;
+    } catch (error) {
+      console.error('Не удалось прочитать/перенести базу из', sourceFile, error.message);
+      throw error;
+    }
+  }
+  console.log(sql ? '  PostgreSQL готова; старой локальной базы не найдено' : '  локальная база пустая — первый запуск');
 }
 
 const isOnline = (nick) => !!registry.get(nick)?.socketId;
@@ -1247,13 +1294,13 @@ function listen(port, attempt = 0) {
   });
 }
 
+await loadDatabase();
 listen(BASE_PORT);
 
-// Render отправляет SIGTERM при деплое. Сбрасываем отложенные изменения перед остановкой.
+// Перед остановкой ждём завершения последней записи в PostgreSQL/локальную базу.
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
-    flushSave();
-    server.close(() => process.exit(0));
+    flushSave().finally(() => server.close(() => process.exit(0)));
     setTimeout(() => process.exit(0), 8000).unref();
   });
 }
