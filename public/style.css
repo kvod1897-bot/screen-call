@@ -308,6 +308,7 @@ body{background:radial-gradient(ellipse at 18% 0%,#1d2b46 0%,#0b101a 48%,#080b12
 .call-drawer{position:absolute;z-index:8;inset:82px 22px 22px 358px;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid rgba(120,170,220,.25);border-radius:22px;background:rgba(8,13,22,.97);box-shadow:0 24px 80px #000a;animation:drawerIn .32s cubic-bezier(.2,.8,.2,1) both;overflow:auto}
 .call-drawer[hidden]{display:none}
 .call-drawer-top{display:flex;align-items:center;justify-content:space-between}
+.call-home-x{width:34px;height:34px;padding:0;display:grid;place-items:center;font-size:25px;line-height:1;border-radius:10px}
 .call-stage-slot{flex:1;min-height:220px}
 .call-stage-slot .stage{height:100%;min-height:260px;border-radius:16px}
 .call-controls-slot .block{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;background:transparent;border:0;padding:0;gap:10px}
