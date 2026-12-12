@@ -93,8 +93,23 @@ window.ScreenCallAuth = {
   },
   async enablePushNotifications() {
     if (!auth?.currentUser) throw new Error('Сначала войди в аккаунт.');
-    const nativePush = window.Capacitor?.Plugins?.PushNotifications;
-    const platform = window.Capacitor?.isNativePlatform?.() ? 'android' : 'web';
+    const isNativeAndroid =
+      window.Capacitor?.isNativePlatform?.() === true ||
+      window.Capacitor?.getPlatform?.() === 'android';
+    const platform = isNativeAndroid ? 'android' : 'web';
+    let nativePush = window.Capacitor?.Plugins?.PushNotifications;
+
+    // Capacitor 7 plugins are registered as ES modules; the old global Plugins
+    // collection is not guaranteed to contain them.
+    if (platform === 'android' && !nativePush) {
+      try {
+        const pushModule = await import('https://esm.sh/@capacitor/push-notifications@7.0.2?bundle');
+        nativePush = pushModule.PushNotifications;
+      } catch (error) {
+        console.error('Не удалось загрузить Capacitor Push Notifications:', error);
+        throw new Error('Не удалось загрузить модуль push-уведомлений. Проверь подключение к интернету и обнови приложение.');
+      }
+    }
     const saveToken = async (deviceToken, devicePlatform) => {
       const idToken = await auth.currentUser.getIdToken();
       const response = await fetch('/api/push/register', {
