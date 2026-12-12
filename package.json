@@ -19,7 +19,9 @@
     "@capacitor/core": "^7.4.3",
     "firebase-admin": "^13.4.0",
     "@capacitor/push-notifications": "^7.0.2",
-    "@neondatabase/serverless": "^1.0.2"
+    "@neondatabase/serverless": "^1.0.2",
+    "@aws-sdk/client-s3": "^3.850.0",
+    "@aws-sdk/s3-request-presigner": "^3.850.0"
   },
   "devDependencies": {
     "electron": "^37.2.6",
