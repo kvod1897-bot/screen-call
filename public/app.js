@@ -365,7 +365,7 @@ function openChat(friendName) {
   workspaceChannelTitle.textContent = friendName;
   workspaceSubtitle.textContent = 'Личный чат';
   workspaceChatInput.disabled = false;
-  workspaceChatForm.querySelector('button').disabled = false;
+  $('workspace-send-btn').disabled = false;
   leaveGroupCallBtn.hidden = true;
   renderWorkspaceNav();
   workspaceMessagesData = []; renderWorkspaceMessages();
@@ -599,7 +599,7 @@ function openGroupChannel(groupId,channelId) {
   if(channelPhotoBtn)channelPhotoBtn.hidden=group.owner!==me;
   workspaceMessages.hidden=false;workspaceChatForm.hidden=false;
   workspaceChannelTitle.textContent='# '+channel.name;workspaceSubtitle.textContent=group.name+' · '+group.members.length+' участн.';
-  workspaceChatInput.disabled=false;workspaceChatForm.querySelector('button').disabled=false;
+  workspaceChatInput.disabled=false;$('workspace-send-btn').disabled=false;
   leaveGroupCallBtn.hidden=true;renderWorkspaceNav();
   workspaceMessagesData=[];renderWorkspaceMessages();
   socket.emit('group-chat-history',{groupId,channelId});
@@ -2250,7 +2250,7 @@ dmHomeBtn.addEventListener('click',()=>{
   if (dmCallBtn) dmCallBtn.hidden = true;
   workspaceTitle.textContent='Личные сообщения';workspaceChannelTitle.textContent='Выбери друга';
   workspaceSubtitle.textContent='Переписка один на один';workspaceChatInput.disabled=true;
-  workspaceChatForm.querySelector('button').disabled=true;leaveGroupCallBtn.hidden=true;
+  $('workspace-send-btn').disabled=true;leaveGroupCallBtn.hidden=true;
   renderWorkspaceNav();workspaceMessagesData=[];renderWorkspaceMessages();
 });
 createGroupBtn.addEventListener('click', () => {
