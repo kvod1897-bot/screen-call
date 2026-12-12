@@ -1809,10 +1809,16 @@ $('login-form').addEventListener('submit', async (e) => {
   const nick = cleanNick(nickInput.value);
 
   if (authMode === 'register' && !nick) {
+    authSubmitInProgress = false;
+    authSubmitButton.disabled = false;
+    authSubmitButton.textContent = 'Зарегистрироваться';
     return showAuthError('Введи ник: буквы, цифры, _ и -, до 20 символов.');
   }
 
   if (authMode === 'register' && nick.length < 3) {
+    authSubmitInProgress = false;
+    authSubmitButton.disabled = false;
+    authSubmitButton.textContent = 'Зарегистрироваться';
     return showAuthError('Ник должен содержать минимум 3 символа.');
   }
 
