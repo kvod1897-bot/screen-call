@@ -10,6 +10,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { neon } from '@neondatabase/serverless';
+import { firebaseConfig } from './public/firebase-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -358,7 +359,7 @@ app.post('/api/push/unregister', async (req, res) => {
 app.get('/healthz', (_req, res) => res.send('ok'));
 
 // Firebase ID-token validation. The API key is public; keep it in Render env for easy setup.
-const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || '';
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || firebaseConfig.apiKey || ''; // Web API key is public; use the same config as the client.
 
 io.use(async (socket, next) => {
   try {
