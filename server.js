@@ -431,7 +431,7 @@ async function verifyFirebaseBearer(req) {
     }
     if (!FIREBASE_API_KEY) return null;
     const response = await fetch(
-      \`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=\${encodeURIComponent(FIREBASE_API_KEY)}\`,
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
