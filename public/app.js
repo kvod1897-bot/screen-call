@@ -671,8 +671,7 @@ function boostOpus(sdp) {
     if (!m) return sdp;
 
     const pt = m[1];
-    const re = new RegExp(`a=fmtp:${pt} ([^\\r\
-]*)`);
+    const re = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
     const cur = sdp.match(re);
 
     if (!cur) return sdp;
@@ -1229,13 +1228,9 @@ async function startShare() {
     });
   } else if (sysChk.checked) {
     alert(
-      'Звук экрана не захвачен.
-
-' +
-      'При выборе источника включи «Поделиться звуком».
-' +
-      'Windows: звук даёт вкладка или весь экран (не «окно»).
-' +
+      'Звук экрана не захвачен.\n\n' +
+      'При выборе источника включи «Поделиться звуком».\n' +
+      'Windows: звук даёт вкладка или весь экран (не «окно»).\n' +
       'macOS: только вкладка Chrome.'
     );
   }
@@ -2052,8 +2047,13 @@ notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
 profileSettingsOpen?.addEventListener('click', openProfileSettings);
 profileCardOpen?.addEventListener('click', openProfileSettings);
-activeCallBanner?.addEventListener('click', () => { if (!call.active) return; callDrawer.hidden = !callDrawer.hidden; });
-callDrawerClose?.addEventListener('click', () => { callDrawer.hidden = true; });
+activeCallBanner?.addEventListener('click', () => {
+  if (!call.active) return;
+  callDrawer.hidden = !callDrawer.hidden;
+});
+callDrawerClose?.addEventListener('click', () => {
+  callDrawer.hidden = true;
+});
 if ($('call-stage-slot') && $('call-controls-slot')) {
   const stage = document.querySelector('.stage');
   const controls = document.querySelector('.panel .block');
