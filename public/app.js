@@ -1599,6 +1599,15 @@ function renderFriends() {
   }
 }
 
+function updateCallPresentation() {
+  if (!activeCallBanner || !callDrawer) return;
+  const visible = call.active || !!pendingOutgoing;
+  activeCallBanner.hidden = !visible;
+  workspace.classList.toggle('has-active-call', visible);
+  activeCallLabel.textContent = call.active ? `Идёт звонок с ${call.peer}` : `Вызываем ${pendingOutgoing}…`;
+  if (!visible) callDrawer.hidden = true;
+}
+
 function updateUi() {
   const inCall = call.active;
 
@@ -1630,6 +1639,7 @@ function updateUi() {
   } else {
     callStateEl.textContent = 'не в звонке';
   }
+  updateCallPresentation();
 }
 
 function refresh() {
@@ -1665,6 +1675,7 @@ socket.on('registered', ({ nickname, friends: list, profile, callRestored }) => 
   setStatus('онлайн', 'ok');
 
   refresh();
+  openWorkspace();
 });
 
 socket.on('register-error', (msg) => {
