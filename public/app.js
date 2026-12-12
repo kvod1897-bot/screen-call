@@ -1842,6 +1842,11 @@ $('login-form').addEventListener('submit', async (e) => {
       setStatus('подключаемся…', 'wait');
     }
   } catch (error) {
+    console.error('Screen Call sign-in failed:', {
+      code: error?.code || 'no-code',
+      message: error?.message || String(error),
+      name: error?.name || 'Error'
+    });
     const messages = {
       'auth/email-already-in-use': 'Этот адрес уже зарегистрирован. Переключись на «Войти».',
       'auth/invalid-email': 'Проверь адрес электронной почты.',
@@ -1855,7 +1860,12 @@ $('login-form').addEventListener('submit', async (e) => {
       'auth/operation-not-allowed': 'В Firebase не включён вход по электронной почте и паролю.',
       'auth/invalid-api-key': 'Неверный Firebase API key в настройках приложения.',
     };
-    showAuthError(messages[error.code] || error.message || 'Не удалось выполнить вход.');
+    const rawMessage = String(error?.message || 'Не удалось выполнить вход.');
+    const code = String(error?.code || '');
+    const fallback = rawMessage.toLowerCase() === 'internal error'
+      ? 'Firebase вернул внутреннюю ошибку авторизации.'
+      : rawMessage;
+    showAuthError((messages[code] || fallback) + (code && !messages[code] ? ' Код: ' + code : ''));
   }
 });
 
