@@ -1790,8 +1790,15 @@ function setAuthMode(mode) {
 $('auth-login-tab').addEventListener('click', () => setAuthMode('login'));
 $('auth-register-tab').addEventListener('click', () => setAuthMode('register'));
 
+const authSubmitButton = $('auth-submit');
+let authSubmitInProgress = false;
+
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (authSubmitInProgress) return;
+  authSubmitInProgress = true;
+  authSubmitButton.disabled = true;
+  authSubmitButton.textContent = authMode === 'register' ? 'Создаём аккаунт…' : 'Входим…';
   showAuthError('');
   authHint.textContent = '';
   authResend.hidden = true;
@@ -1838,8 +1845,16 @@ $('login-form').addEventListener('submit', async (e) => {
         localStorage.setItem('sc-nick', savedNick);
       }
       me = savedNick;
-      if (!socket.connected) socket.connect();
+
+      // Перед подключением явно передаём Firebase ID token в Socket.IO.
+      // Это исключает гонку, когда ПК ещё не успел обновить состояние авторизации.
+      const idToken = await credential.user.getIdToken();
+      socket.auth = { token: idToken };
+      if (socket.connected) socket.disconnect();
+      socket.connect();
       setStatus('подключаемся…', 'wait');
+      authSubmitButton.disabled = true;
+      authSubmitButton.textContent = 'Подключаемся…';
     }
   } catch (error) {
     console.error('Screen Call sign-in failed:', {
@@ -1866,6 +1881,10 @@ $('login-form').addEventListener('submit', async (e) => {
       ? 'Firebase вернул внутреннюю ошибку авторизации.'
       : rawMessage;
     showAuthError((messages[code] || fallback) + (code && !messages[code] ? ' Код: ' + code : ''));
+  } finally {
+    authSubmitInProgress = false;
+    authSubmitButton.disabled = false;
+    authSubmitButton.textContent = authMode === 'register' ? 'Зарегистрироваться' : 'Войти';
   }
 });
 
