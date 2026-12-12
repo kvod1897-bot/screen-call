@@ -671,7 +671,8 @@ function boostOpus(sdp) {
     if (!m) return sdp;
 
     const pt = m[1];
-    const re = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
+    const re = new RegExp(`a=fmtp:${pt} ([^\\r\
+]*)`);
     const cur = sdp.match(re);
 
     if (!cur) return sdp;
@@ -1228,9 +1229,13 @@ async function startShare() {
     });
   } else if (sysChk.checked) {
     alert(
-      'Звук экрана не захвачен.\n\n' +
-      'При выборе источника включи «Поделиться звуком».\n' +
-      'Windows: звук даёт вкладка или весь экран (не «окно»).\n' +
+      'Звук экрана не захвачен.
+
+' +
+      'При выборе источника включи «Поделиться звуком».
+' +
+      'Windows: звук даёт вкладка или весь экран (не «окно»).
+' +
       'macOS: только вкладка Chrome.'
     );
   }
@@ -2045,7 +2050,16 @@ chatCloseBtn.addEventListener('click', () => {
 chatNotificationsBtn?.addEventListener('click', enableNotifications);
 notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
-profileSettingsOpen?.addEventListener('click', openProfileSettings);\nprofileCardOpen?.addEventListener('click', openProfileSettings);\nactiveCallBanner?.addEventListener('click', () => { if (!call.active) return; callDrawer.hidden = !callDrawer.hidden; });\ncallDrawerClose?.addEventListener('click', () => { callDrawer.hidden = true; });\nif ($('call-stage-slot') && $('call-controls-slot')) {\n  const stage = document.querySelector('.stage');\n  const controls = document.querySelector('.panel .block');\n  if (stage) $('call-stage-slot').append(stage);\n  if (controls) $('call-controls-slot').append(controls);\n}
+profileSettingsOpen?.addEventListener('click', openProfileSettings);
+profileCardOpen?.addEventListener('click', openProfileSettings);
+activeCallBanner?.addEventListener('click', () => { if (!call.active) return; callDrawer.hidden = !callDrawer.hidden; });
+callDrawerClose?.addEventListener('click', () => { callDrawer.hidden = true; });
+if ($('call-stage-slot') && $('call-controls-slot')) {
+  const stage = document.querySelector('.stage');
+  const controls = document.querySelector('.panel .block');
+  if (stage) $('call-stage-slot').append(stage);
+  if (controls) $('call-controls-slot').append(controls);
+}
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
 profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
