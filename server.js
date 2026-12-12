@@ -476,7 +476,19 @@ async function sendPushToNickname(nickname, title, body, data = {}) {
       tokens,
       notification: { title: String(title).slice(0, 100), body: String(body).slice(0, 240) },
       data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-      webpush: { fcmOptions: { link: 'https://screen-call.onrender.com' } }
+      // FCM хранит уведомление, пока устройство офлайн, максимум 4 недели.
+      android: {
+        ttl: 28 * 24 * 60 * 60 * 1000,
+        priority: 'high',
+        notification: { channelId: 'messages', sound: 'default' }
+      },
+      webpush: {
+        headers: {
+          TTL: String(28 * 24 * 60 * 60),
+          Urgency: 'high'
+        },
+        fcmOptions: { link: 'https://screen-call.onrender.com' }
+      }
     });
     if (result.failureCount) {
       const invalid = new Set();
