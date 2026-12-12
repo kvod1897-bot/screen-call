@@ -67,6 +67,10 @@ const workspaceSubtitle = $('workspace-subtitle');
 const workspaceMessages = $('workspace-messages');
 const workspaceChatForm = $('workspace-chat-form');
 const workspaceChatInput = $('workspace-chat-input');
+const workspaceFileInput = $('workspace-file-input');
+const workspaceAttachBtn = $('workspace-attach-btn');
+const groupPhotoBtn = $('group-photo-btn');
+const channelPhotoBtn = $('channel-photo-btn');
 const createGroupBtn = $('create-group');
 const createChannelBtn = $('create-channel');
 const inviteGroupBtn = $('invite-group');
@@ -355,6 +359,7 @@ function openChat(friendName) {
   openWorkspace();
   workspaceMode = 'dm'; activeFriend = friendName; selectedChat = friendName;
   if (dmCallBtn) dmCallBtn.hidden = false;
+  if(groupPhotoBtn)groupPhotoBtn.hidden=true;if(channelPhotoBtn)channelPhotoBtn.hidden=true;
   activeGroupId = null; activeChannelId = null;
   workspaceTitle.textContent = 'Личные сообщения';
   workspaceChannelTitle.textContent = friendName;
@@ -476,6 +481,36 @@ function openProfileSettings() {
 
 function closeProfileSettings() { if (profileSettings) profileSettings.hidden = true; }
 
+async function getAttachmentUrl(key) {
+  const user = window.ScreenCallAuth?.currentUser();
+  if (!user) throw new Error('Нужно войти в аккаунт.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/files/url?key=' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + token } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Не удалось открыть файл.');
+  return data.url;
+}
+function formatFileSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size >= 1024 ** 3) return (size / 1024 ** 3).toFixed(2) + ' ГБ';
+  if (size >= 1024 ** 2) return (size / 1024 ** 2).toFixed(1) + ' МБ';
+  if (size >= 1024) return Math.round(size / 1024) + ' КБ';
+  return size + ' Б';
+}
+function renderAttachment(item, attachment) {
+  const wrap = document.createElement('div'); wrap.className = 'message-attachment';
+  const imageType = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
+  if (imageType) {
+    const image = document.createElement('img'); image.className = 'message-attachment-image'; image.alt = attachment.name || 'Изображение'; image.loading = 'lazy';
+    image.addEventListener('click', () => { if (image.src) window.open(image.src, '_blank', 'noopener'); });
+    wrap.append(image);
+    getAttachmentUrl(attachment.key).then(url => { image.src = url; }).catch(() => { image.alt = 'Не удалось загрузить изображение'; });
+  }
+  const link = document.createElement('a'); link.className = 'message-attachment-link'; link.href = '#'; link.textContent = '📎 ' + (attachment.name || 'Файл') + ' · ' + formatFileSize(attachment.size);
+  link.addEventListener('click', async event => { event.preventDefault(); try { window.open(await getAttachmentUrl(attachment.key), '_blank', 'noopener'); } catch (error) { toast(error.message); } });
+  wrap.append(link); item.append(wrap);
+}
+
 function renderWorkspaceMessages() {
   workspaceMessages.replaceChildren();
   if (!workspaceMessagesData.length) {
@@ -490,9 +525,11 @@ function renderWorkspaceMessages() {
     const row = document.createElement('div'); row.className = 'message-row' + (message.from === me ? ' mine' : '');
     const avatar = document.createElement('span'); avatar.className = 'message-avatar'; setAvatarElement(avatar, profile.avatar, profile.frame || 'none');
     const item = document.createElement('div'); item.className = 'workspace-message';
-    const body = document.createElement('span'); body.textContent = message.text;
+    const body = document.createElement('span'); body.textContent = message.text || '';
+    if (message.text) item.append(body);
+    if (message.attachment) renderAttachment(item, message.attachment);
     const meta = document.createElement('small'); meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
-    item.append(body, meta); row.append(avatar, item); workspaceMessages.append(row);
+    item.append(meta); row.append(avatar, item); workspaceMessages.append(row);
   }
   workspaceMessages.scrollTop = workspaceMessages.scrollHeight;
 }
@@ -511,6 +548,7 @@ function renderWorkspaceNav() {
   for (const group of groups) {
     const b=document.createElement('button'); b.className='rail-button'+(activeGroupId===group.id?' active':'');
     b.textContent=group.name.slice(0,2).toUpperCase(); b.title=group.name;
+    if(group.avatar){const im=document.createElement('img');im.className='group-rail-photo';im.alt='';getAttachmentUrl(group.avatar).then(url=>{im.src=url;b.textContent='';}).catch(()=>{});b.append(im);}
     b.onclick=()=>openGroup(group.id); serverListEl.append(b);
   }
   const group=groups.find(g=>g.id===activeGroupId);
@@ -520,6 +558,7 @@ function renderWorkspaceNav() {
     for(const ch of group.channels.filter(x=>x.type==='text')){
       const b=document.createElement('button');b.className='channel-item'+(activeChannelId===ch.id?' active':'');
       const icon=document.createElement('span');icon.className='channel-symbol';icon.textContent='#';
+      if(ch.avatar){icon.textContent='';const im=document.createElement('img');im.className='channel-photo';getAttachmentUrl(ch.avatar).then(url=>im.src=url).catch(()=>{});icon.append(im);}
       const label=document.createElement('span');label.textContent=ch.name;b.append(icon,label);
       b.onclick=()=>openGroupChannel(group.id,ch.id);channelListEl.append(b);
     }
@@ -531,6 +570,8 @@ function renderWorkspaceNav() {
       b.onclick=()=>joinGroupVoice(group.id,ch.id);channelListEl.append(b);
     }
   }
+  if(groupPhotoBtn)groupPhotoBtn.hidden=!(group&&group.owner===me);
+  if(channelPhotoBtn)channelPhotoBtn.hidden=!(group&&group.owner===me&&group.channels.some(ch=>ch.id===activeChannelId&&ch.type==='text'));
   createChannelBtn.hidden=!(group&&group.owner===me);
   if (createVoiceChannelBtn) createVoiceChannelBtn.hidden=!(group&&group.owner===me);
   inviteGroupBtn.hidden=!(group&&group.owner===me);
@@ -543,6 +584,7 @@ function openGroup(groupId) {
   if(groupVoice&&groupVoice.groupId!==groupId)leaveGroupVoice();
   workspaceMode='group';activeGroupId=groupId;activeFriend=null;
   if (dmCallBtn) dmCallBtn.hidden = true;
+  if(groupPhotoBtn)groupPhotoBtn.hidden=group.owner!==me;
   const first=group.channels.find(c=>c.type==='text');
   renderWorkspaceNav();
   if(first)openGroupChannel(groupId,first.id);
@@ -553,6 +595,8 @@ function openGroupChannel(groupId,channelId) {
   if(!channel)return;
   workspaceMode='group';activeGroupId=groupId;activeChannelId=channelId;activeFriend=null;
   if (dmCallBtn) dmCallBtn.hidden = true;
+  if(groupPhotoBtn)groupPhotoBtn.hidden=group.owner!==me;
+  if(channelPhotoBtn)channelPhotoBtn.hidden=group.owner!==me;
   workspaceMessages.hidden=false;workspaceChatForm.hidden=false;
   workspaceChannelTitle.textContent='# '+channel.name;workspaceSubtitle.textContent=group.name+' · '+group.members.length+' участн.';
   workspaceChatInput.disabled=false;workspaceChatForm.querySelector('button').disabled=false;
@@ -2238,6 +2282,54 @@ createVoiceChannelBtn?.addEventListener('click',()=>{
   if(!activeGroupId)return;
   showActionDialog({title:'Создать голосовой канал',label:'Название голосовой комнаты',placeholder:'Например: Общение',maxLength:24,submitText:'Создать голосовой канал',onSubmit:(name)=>socket.emit('group-channel-create',{groupId:activeGroupId,name,type:'voice'})});
 });
+async function uploadWorkspaceFile(file, scopeOverride = '') {
+  if (!file) return;
+  const max = 1024 * 1024 * 1024;
+  if (file.size < 1 || file.size > max) throw new Error('Максимальный размер файла — 1 ГБ.');
+  const user = window.ScreenCallAuth?.currentUser();
+  if (!user) throw new Error('Сначала войди в аккаунт.');
+  const scope = scopeOverride || (workspaceMode === 'dm' ? 'direct' : 'group');
+  const body = { scope, name: file.name, size: file.size, contentType: file.type || 'application/octet-stream' };
+  if (scope === 'direct') body.to = activeFriend;
+  else { body.groupId = activeGroupId; if (scope === 'group' || scope === 'channel-avatar') body.channelId = activeChannelId; }
+  const token = await user.getIdToken();
+  const response = await fetch('/api/files/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Не удалось подготовить загрузку.');
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest(); xhr.open('PUT', result.url);
+    Object.entries(result.headers || {}).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = event => { if(event.lengthComputable && workspaceAttachBtn) workspaceAttachBtn.textContent = Math.round(event.loaded/event.total*100)+'%'; };
+    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('Хранилище отклонило файл: HTTP '+xhr.status));
+    xhr.onerror = () => reject(new Error('Ошибка сети при загрузке файла.'));
+    xhr.send(file);
+  });
+  if (scope === 'group-avatar' || scope === 'channel-avatar') {
+    socket.emit('group-media-set', { groupId: activeGroupId, channelId: scope === 'channel-avatar' ? activeChannelId : '', key: result.key });
+    return;
+  }
+  const attachment = { key: result.key, name: file.name, type: file.type || 'application/octet-stream', size: file.size };
+  if (scope === 'direct') socket.emit('chat-send', { to: activeFriend, text: '', attachment });
+  else socket.emit('group-chat-send', { groupId: activeGroupId, channelId: activeChannelId, text: '', attachment });
+}
+workspaceAttachBtn?.addEventListener('click', () => {
+  if (!activeFriend && workspaceMode !== 'group') return toast('Сначала открой чат или текстовый канал.');
+  workspaceFileInput.click();
+});
+workspaceFileInput?.addEventListener('change', async () => {
+  const file = workspaceFileInput.files?.[0]; if (!file) return;
+  workspaceAttachBtn.disabled = true; workspaceAttachBtn.textContent = '0%';
+  try { await uploadWorkspaceFile(file); toast('Файл загружен и отправлен'); }
+  catch(error) { toast(error.message || 'Не удалось отправить файл.'); }
+  finally { workspaceAttachBtn.disabled = false; workspaceAttachBtn.textContent = '📎'; workspaceFileInput.value = ''; }
+});
+groupPhotoBtn?.addEventListener('click', () => chooseWorkspacePhoto('group-avatar'));
+channelPhotoBtn?.addEventListener('click', () => chooseWorkspacePhoto('channel-avatar'));
+function chooseWorkspacePhoto(scope) {
+  const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*';
+  picker.onchange = async () => { const file = picker.files?.[0]; if(!file)return; try { await uploadWorkspaceFile(file, scope); toast('Фото загружено'); } catch(error) { toast(error.message || 'Не удалось загрузить фото.'); } };
+  picker.click();
+}
 workspaceChatForm.addEventListener('submit',e=>{
   e.preventDefault();const text=workspaceChatInput.value.trim();if(!text)return;
   if(workspaceMode==='dm'&&activeFriend)socket.emit('chat-send',{to:activeFriend,text});
