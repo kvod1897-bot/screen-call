@@ -46,10 +46,9 @@ const workspace = $('chat-workspace');
 const activeCallBanner = $('active-call-banner');
 const activeCallLabel = $('active-call-label');
 const callDrawer = $('call-drawer');
-const callDrawerClose = $('call-drawer-close');
+const callDrawerHome = $('call-drawer-home');
 const profileCardOpen = $('profile-card-open');
 const workspaceClose = $('workspace-close');
-const workspaceX = $('workspace-x');
 const serverListEl = $('server-list');
 const channelListEl = $('channel-list');
 const workspaceTitle = $('workspace-title');
@@ -2051,8 +2050,9 @@ activeCallBanner?.addEventListener('click', () => {
   if (!call.active) return;
   callDrawer.hidden = !callDrawer.hidden;
 });
-callDrawerClose?.addEventListener('click', () => {
+callDrawerHome?.addEventListener('click', () => {
   callDrawer.hidden = true;
+  closeWorkspace();
 });
 if ($('call-stage-slot') && $('call-controls-slot')) {
   const stage = document.querySelector('.stage');
@@ -2125,7 +2125,6 @@ profileSettingsForm?.addEventListener('submit', event => {
 });
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 workspaceClose.addEventListener('click',closeWorkspace);
-workspaceX.addEventListener('click',closeWorkspace);
 dmHomeBtn.addEventListener('click',()=>{
   workspaceMode='dm';activeGroupId=null;activeChannelId=null;activeFriend=null;
   workspaceTitle.textContent='Личные сообщения';workspaceChannelTitle.textContent='Выбери друга';
