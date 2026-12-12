@@ -102,10 +102,10 @@
     <section class="workspace-main">
       <header class="workspace-header">
         <div><strong id="workspace-channel-title">Личные сообщения</strong><small id="workspace-subtitle">Выбери друга или группу</small></div>
-        <div class="workspace-actions"><button id="dm-call-btn" class="phone-call-btn" type="button" title="Позвонить другу" aria-label="Позвонить другу" hidden>☎</button><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button></div>
+        <div class="workspace-actions"><button id="group-photo-btn" class="mini ghost" type="button" title="Фото группы" hidden>📷 Группа</button><button id="channel-photo-btn" class="mini ghost" type="button" title="Фото канала" hidden>📷 Канал</button><button id="dm-call-btn" class="phone-call-btn" type="button" title="Позвонить другу" aria-label="Позвонить другу" hidden>☎</button><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button></div>
       </header>
       <div id="workspace-messages" class="workspace-messages"><div class="workspace-welcome">Выбери друга или канал слева.</div></div>
-      <form id="workspace-chat-form" class="workspace-chat-form"><input id="workspace-chat-input" placeholder="Написать сообщение..." maxlength="2000" autocomplete="off" disabled /><button class="primary" type="submit" disabled>Отправить</button></form>
+      <form id="workspace-chat-form" class="workspace-chat-form"><input id="workspace-file-input" type="file" hidden /><button id="workspace-attach-btn" class="ghost" type="button" title="Прикрепить файл">📎</button><input id="workspace-chat-input" placeholder="Написать сообщение..." maxlength="2000" autocomplete="off" disabled /><button class="primary" type="submit" disabled>Отправить</button></form>
       <div id="group-audio" class="group-audio" aria-hidden="true"></div>
     </section>
   </main>
@@ -203,6 +203,6 @@
     }
   </script>
   <script type="module" src="firebase-auth.js?v=20261212-6"></script>
-  <script src="app.js?v=20261212-7"></script>
+  <script src="app.js?v=20261212-8"></script>
 </body>
 </html>
