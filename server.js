@@ -421,38 +421,54 @@ app.get('/api/files/url', async (req, res) => {
   } catch (error) { if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') return res.status(404).json({ error: 'Файл не найден.' }); console.error('Ошибка ссылки на файл:', error.message); res.status(500).json({ error: 'Не удалось открыть файл.' }); }
 });
 
-app.post('/api/push/register', async (req, res) => {
+async function verifyFirebaseBearer(req) {
+  const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
+  if (!bearer) return null;
   try {
-    if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
-    const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
-    if (!bearer) return res.status(401).json({ error: 'Нужна авторизация.' });
-    const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
-    const deviceToken = String(req.body?.token || '').trim();
-    const platform = String(req.body?.platform || 'web').slice(0, 20);
-    if (deviceToken.length < 20 || deviceToken.length > 4096) return res.status(400).json({ error: 'Некорректный push-токен.' });
-    const list = (pushTokens.get(decoded.uid) || []).filter(item => item.token !== deviceToken);
-    list.push({ token: deviceToken, platform, updatedAt: Date.now() });
-    pushTokens.set(decoded.uid, list.slice(-10));
-    save();
-    res.json({ ok: true });
-  } catch {
-    res.status(401).json({ error: 'Не удалось подтвердить аккаунт для уведомлений.' });
+    if (firebaseAdminAuth) {
+      const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
+      return decoded.uid || null;
+    }
+    if (!FIREBASE_API_KEY) return null;
+    const response = await fetch(
+      \`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=\${encodeURIComponent(FIREBASE_API_KEY)}\`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: bearer }),
+        signal: AbortSignal.timeout(8000)
+      }
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.users?.[0]?.localId || null;
+  } catch (error) {
+    console.warn('Firebase token verification failed:', error.message);
+    return null;
   }
+}
+
+app.post('/api/push/register', async (req, res) => {
+  const uid = await verifyFirebaseBearer(req);
+  if (!uid) return res.status(401).json({ error: 'Не удалось подтвердить вход. Перезайди в аккаунт и попробуй снова.' });
+  const deviceToken = String(req.body?.token || '').trim();
+  const platform = String(req.body?.platform || 'web').slice(0, 20);
+  if (deviceToken.length < 20 || deviceToken.length > 4096) return res.status(400).json({ error: 'Firebase не выдал корректный push-токен.' });
+  const list = (pushTokens.get(uid) || []).filter(item => item.token !== deviceToken);
+  list.push({ token: deviceToken, platform, updatedAt: Date.now() });
+  pushTokens.set(uid, list.slice(-10));
+  save();
+  res.json({ ok: true });
 });
 
 app.post('/api/push/unregister', async (req, res) => {
-  try {
-    if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
-    const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
-    const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
-    const deviceToken = String(req.body?.token || '');
-    const list = (pushTokens.get(decoded.uid) || []).filter(item => item.token !== deviceToken);
-    if (list.length) pushTokens.set(decoded.uid, list); else pushTokens.delete(decoded.uid);
-    save();
-    res.json({ ok: true });
-  } catch {
-    res.status(401).json({ error: 'Не удалось отключить уведомления.' });
-  }
+  const uid = await verifyFirebaseBearer(req);
+  if (!uid) return res.status(401).json({ error: 'Не удалось подтвердить вход для отключения уведомлений.' });
+  const deviceToken = String(req.body?.token || '');
+  const list = (pushTokens.get(uid) || []).filter(item => item.token !== deviceToken);
+  if (list.length) pushTokens.set(uid, list); else pushTokens.delete(uid);
+  save();
+  res.json({ ok: true });
 });
 
 app.get('/healthz', (_req, res) => res.send('ok'));
