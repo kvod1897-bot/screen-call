@@ -588,11 +588,6 @@ async function writeDatabase() {
   const out = createDatabaseSnapshot();
   try {
     if (sql) {
-      await sql`CREATE TABLE IF NOT EXISTS screen_call_state (
-        id SMALLINT PRIMARY KEY,
-        payload JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`;
       await sql`INSERT INTO screen_call_state (id, payload, updated_at)
         VALUES (1, ${JSON.stringify(out)}::jsonb, NOW())
         ON CONFLICT (id) DO UPDATE
