@@ -43,6 +43,11 @@ const meName = $('me-name');
 const meInput = $('me-input');
 const openWorkspaceBtn = $('open-chat-workspace');
 const workspace = $('chat-workspace');
+const activeCallBanner = $('active-call-banner');
+const activeCallLabel = $('active-call-label');
+const callDrawer = $('call-drawer');
+const callDrawerClose = $('call-drawer-close');
+const profileCardOpen = $('profile-card-open');
 const workspaceClose = $('workspace-close');
 const workspaceX = $('workspace-x');
 const serverListEl = $('server-list');
@@ -2029,7 +2034,7 @@ chatCloseBtn.addEventListener('click', () => {
 chatNotificationsBtn?.addEventListener('click', enableNotifications);
 notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
-profileSettingsOpen?.addEventListener('click', openProfileSettings);
+profileSettingsOpen?.addEventListener('click', openProfileSettings);\nprofileCardOpen?.addEventListener('click', openProfileSettings);\nactiveCallBanner?.addEventListener('click', () => { if (!call.active) return; callDrawer.hidden = !callDrawer.hidden; });\ncallDrawerClose?.addEventListener('click', () => { callDrawer.hidden = true; });\nif ($('call-stage-slot') && $('call-controls-slot')) {\n  const stage = document.querySelector('.stage');\n  const controls = document.querySelector('.panel .block');\n  if (stage) $('call-stage-slot').append(stage);\n  if (controls) $('call-controls-slot').append(controls);\n}
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
 profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
