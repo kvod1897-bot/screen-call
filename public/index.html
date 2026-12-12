@@ -86,7 +86,7 @@
 
   <main id="chat-workspace" class="chat-workspace" hidden>
     <button id="active-call-banner" class="active-call-banner" type="button" hidden><span class="call-live-dot"></span><span id="active-call-label">Звонок активен</span><span class="call-banner-hint">Нажми, чтобы открыть экран звонка</span><span class="call-banner-chevron">⌄</span></button>
-    <section id="call-drawer" class="call-drawer" hidden><div class="call-drawer-top"><strong>Экран звонка</strong><button id="call-drawer-home" class="ghost call-home-x" type="button" title="На главный экран" aria-label="На главный экран">×</button></div><div id="call-stage-slot" class="call-stage-slot"></div><div id="call-controls-slot" class="call-controls-slot"></div></section>
+    <section id="call-drawer" class="call-drawer" hidden><div class="call-drawer-top"><strong id="call-drawer-title">Экран звонка</strong><button id="call-drawer-home" class="ghost call-home-x" type="button" title="На главный экран" aria-label="На главный экран">×</button></div><div id="group-call-panel" class="group-call-panel" hidden><div class="group-call-status"><span class="call-live-dot"></span><strong id="group-call-title">Голосовой канал</strong><span id="group-call-count">Подключение…</span></div><div id="group-screen-grid" class="group-screen-grid"><div class="group-screen-empty">Демонстрация экрана появится здесь</div></div><div class="group-call-controls"><button id="group-screen-share-btn" class="primary" type="button">▣ Демонстрация экрана</button><button id="group-call-mic-btn" class="toggle" type="button">Микрофон вкл</button><button id="group-call-leave-btn" class="danger" type="button">Выйти из голоса</button></div></div><div id="call-stage-slot" class="call-stage-slot"></div><div id="call-controls-slot" class="call-controls-slot"></div></section>
     <aside class="server-rail">
       <button id="workspace-close" class="rail-button close-button" type="button" title="Вернуться к демке">×</button>
       <button id="dm-home" class="rail-button active" type="button" title="Личные сообщения">✉</button>
@@ -97,12 +97,12 @@
     <aside class="channel-sidebar">
       <div class="channel-top"><strong id="workspace-title">Сообщения</strong><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
       <div id="channel-list" class="channel-list"></div>
-      <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Канал</button></div></div>
+      <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Текст</button><button id="create-voice-channel" class="mini ghost" type="button" hidden>＋ Голос</button></div></div>
     </aside>
     <section class="workspace-main">
       <header class="workspace-header">
         <div><strong id="workspace-channel-title">Личные сообщения</strong><small id="workspace-subtitle">Выбери друга или группу</small></div>
-        <div class="workspace-actions"><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button></div>
+        <div class="workspace-actions"><button id="dm-call-btn" class="phone-call-btn" type="button" title="Позвонить другу" aria-label="Позвонить другу" hidden>☎</button><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button></div>
       </header>
       <div id="workspace-messages" class="workspace-messages"><div class="workspace-welcome">Выбери друга или канал слева.</div></div>
       <form id="workspace-chat-form" class="workspace-chat-form"><input id="workspace-chat-input" placeholder="Написать сообщение..." maxlength="2000" autocomplete="off" disabled /><button class="primary" type="submit" disabled>Отправить</button></form>
