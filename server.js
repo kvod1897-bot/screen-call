@@ -325,7 +325,7 @@ app.get('/api/push/config', (_req, res) => {
 app.post('/api/push/register', async (req, res) => {
   try {
     if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
-    const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+    const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
     if (!bearer) return res.status(401).json({ error: 'Нужна авторизация.' });
     const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
     const deviceToken = String(req.body?.token || '').trim();
@@ -344,7 +344,7 @@ app.post('/api/push/register', async (req, res) => {
 app.post('/api/push/unregister', async (req, res) => {
   try {
     if (!firebaseAdminAuth) return res.status(503).json({ error: 'Firebase Admin не подключён на сервере.' });
-    const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+    const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
     const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
     const deviceToken = String(req.body?.token || '');
     const list = (pushTokens.get(decoded.uid) || []).filter(item => item.token !== deviceToken);
