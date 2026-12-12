@@ -10,6 +10,8 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { neon } from '@neondatabase/serverless';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { firebaseConfig } from './public/firebase-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +23,9 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
 // Neon PostgreSQL хранит постоянную копию данных отдельно от файлов Render.
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
+const FILE_BUCKET = process.env.S3_BUCKET || 'screen-call-uploads';
+const s3 = process.env.S3_ENDPOINT && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY ? new S3Client({ region: process.env.S3_REGION || 'eu-central-1', endpoint: process.env.S3_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } }) : null;
+const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
 const LEGACY_DATA_FILE = path.join(__dirname, 'data.json');
 
 const moderation = new Map();
@@ -320,6 +325,74 @@ app.post('/admin/api/moderation', requireAdmin, (req, res) => {
 app.get('/api/push/config', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ vapidKey: process.env.FCM_WEB_VAPID_KEY || '' });
+});
+
+
+async function getFileUser(req) {
+  if (!firebaseAdminAuth) return null;
+  const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+  if (!bearer) return null;
+  const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
+  const entry = [...registry.entries()].find(([, user]) => user.ownerUid === decoded.uid);
+  return entry ? { uid: decoded.uid, nickname: entry[0] } : null;
+}
+function safeFileName(value) { return String(value || 'file').replace(/[\\\\/\\0-\\x1f]/g, '_').trim().slice(0, 180) || 'file'; }
+function makeFileKey(scope, nick, body) {
+  const id = crypto.randomUUID(), name = safeFileName(body.name);
+  if (scope === 'direct') { const pair = [nick, body.to].sort(); return 'direct/' + encodeURIComponent(pair[0]) + '/' + encodeURIComponent(pair[1]) + '/' + id + '-' + name; }
+  if (scope === 'group') return 'groups/' + body.groupId + '/' + body.channelId + '/' + id + '-' + name;
+  if (scope === 'group-avatar') return 'avatars/groups/' + body.groupId + '/' + id + '-' + name;
+  if (scope === 'channel-avatar') return 'avatars/channels/' + body.groupId + '/' + body.channelId + '/' + id + '-' + name;
+  return '';
+}
+app.post('/api/files/upload-url', async (req, res) => {
+  try {
+    if (!s3) return res.status(503).json({ error: 'Хранилище не подключено. Добавь переменные S3_* в Render.' });
+    const user = await getFileUser(req);
+    if (!user) return res.status(401).json({ error: 'Нужно войти в аккаунт.' });
+    const body = req.body || {}, scope = String(body.scope || ''), size = Number(body.size);
+    if (!Number.isSafeInteger(size) || size < 1 || size > MAX_UPLOAD_BYTES) return res.status(413).json({ error: 'Максимальный размер файла — 1 ГБ.' });
+    const contentType = String(body.contentType || 'application/octet-stream').slice(0, 160);
+    let allowed = false;
+    if (scope === 'direct') {
+      body.to = cleanNick(body.to);
+      allowed = !!body.to && body.to !== user.nickname && registry.get(user.nickname)?.friends.has(body.to) && registry.get(body.to)?.friends.has(user.nickname);
+    } else if (['group','group-avatar','channel-avatar'].includes(scope)) {
+      const group = groups.get(String(body.groupId || ''));
+      const channel = group?.channels.find(ch => ch.id === String(body.channelId || ''));
+      allowed = !!group && group.members.includes(user.nickname);
+      if (scope === 'group-avatar' || scope === 'channel-avatar') allowed = allowed && group.owner === user.nickname;
+      if (scope === 'group') allowed = allowed && !!channel && channel.type === 'text';
+    }
+    if (!allowed) return res.status(403).json({ error: 'Нет доступа к этому чату, группе или каналу.' });
+    const key = makeFileKey(scope, user.nickname, body);
+    if (!key) return res.status(400).json({ error: 'Неизвестный тип загрузки.' });
+    const url = await getSignedUrl(s3, new PutObjectCommand({ Bucket: FILE_BUCKET, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: 900 });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ url, key, headers: { 'Content-Type': contentType }, maxBytes: MAX_UPLOAD_BYTES });
+  } catch (error) { console.error('Ошибка подготовки загрузки:', error.message); res.status(500).json({ error: 'Не удалось подготовить загрузку файла.' }); }
+});
+app.get('/api/files/url', async (req, res) => {
+  try {
+    if (!s3) return res.status(503).json({ error: 'Хранилище не подключено.' });
+    const user = await getFileUser(req);
+    if (!user) return res.status(401).json({ error: 'Нужно войти в аккаунт.' });
+    const key = String(req.query.key || ''), parts = key.split('/');
+    let allowed = false;
+    if (parts[0] === 'direct' && parts.length >= 4) {
+      const a = decodeURIComponent(parts[1]), b = decodeURIComponent(parts[2]), peer = a === user.nickname ? b : a;
+      allowed = [a,b].includes(user.nickname) && !!registry.get(user.nickname)?.friends.has(peer) && !!registry.get(peer)?.friends.has(user.nickname);
+    } else if (parts[0] === 'groups' && parts.length >= 4) allowed = !!groups.get(parts[1])?.members.includes(user.nickname);
+    else if (parts[0] === 'avatars' && parts[1] === 'groups') allowed = !!groups.get(parts[2])?.members.includes(user.nickname);
+    else if (parts[0] === 'avatars' && parts[1] === 'channels') allowed = !!groups.get(parts[2])?.members.includes(user.nickname);
+    if (!allowed) return res.status(403).json({ error: 'Нет доступа к этому файлу.' });
+    const head = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: key }));
+    const type = String(head.ContentType || 'application/octet-stream'), inline = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(type);
+    const fileName = parts[parts.length - 1].replace(/^[0-9a-f-]+-/, '');
+    const disposition = (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(fileName);
+    const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: FILE_BUCKET, Key: key, ResponseContentDisposition: disposition }), { expiresIn: 3600 });
+    res.setHeader('Cache-Control', 'no-store'); res.json({ url, contentType: type, size: head.ContentLength || 0 });
+  } catch (error) { if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') return res.status(404).json({ error: 'Файл не найден.' }); console.error('Ошибка ссылки на файл:', error.message); res.status(500).json({ error: 'Не удалось открыть файл.' }); }
 });
 
 app.post('/api/push/register', async (req, res) => {
@@ -928,7 +1001,7 @@ io.on('connection', (socket) => {
 
   /* --- Discord-like groups and channels --- */
   function groupView(group) {
-    return { id: group.id, name: group.name, owner: group.owner, members: group.members, channels: group.channels };
+    return { id: group.id, name: group.name, owner: group.owner, members: group.members, avatar: group.avatar || '', channels: group.channels };
   }
   function sendGroups(nick) {
     const target = registry.get(nick)?.socketId;
@@ -960,6 +1033,18 @@ io.on('connection', (socket) => {
     group.channels.push({ id: 'c_' + Date.now().toString(36), name, type }); save();
     for (const member of group.members) sendGroups(member);
   });
+
+  socket.on('group-media-set', async payload => {
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || ''));
+    const channelId = String(payload?.channelId || ''), key = String(payload?.key || '');
+    if (!nick || !group || group.owner !== nick || !s3) return;
+    const channel = channelId ? group.channels.find(ch => ch.id === channelId && ch.type === 'text') : null;
+    const prefix = channel ? 'avatars/channels/' + group.id + '/' + channelId + '/' : 'avatars/groups/' + group.id + '/';
+    if (!key.startsWith(prefix)) return;
+    try { await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: key })); if (channel) channel.avatar = key; else group.avatar = key; save(); for (const member of group.members) sendGroups(member); socket.emit('toast', channel ? 'Фото канала обновлено' : 'Фото группы обновлено'); }
+    catch { socket.emit('toast', 'Не удалось сохранить фото. Попробуй загрузить ещё раз.'); }
+  });
+
   socket.on('group-chat-history', payload => {
     const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || '');
     if (!nick || !group?.members.includes(nick) || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
@@ -967,9 +1052,11 @@ io.on('connection', (socket) => {
   });
   socket.on('group-chat-send', payload => {
     if (rejectIfMuted(socket)) return;
-    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || ''), body = String(payload?.text || '').trim().slice(0, 2000);
-    if (!nick || !group?.members.includes(nick) || !body || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
-    const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, at: Date.now() };
+    const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || ''), body = String(payload?.text || '').trim().slice(0, 2000), attachment = payload?.attachment;
+    if (!nick || !group?.members.includes(nick) || (!body && !attachment) || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
+    if (attachment && (!s3 || !String(attachment.key || '').startsWith('groups/' + group.id + '/' + channelId + '/') || !Number.isSafeInteger(Number(attachment.size)) || Number(attachment.size) < 1 || Number(attachment.size) > MAX_UPLOAD_BYTES)) return;
+    if (attachment) { try { const h = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: attachment.key })); if (Number(h.ContentLength) !== Number(attachment.size)) return; } catch { return; } }
+    const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, ...(attachment ? { attachment: { key: attachment.key, name: safeFileName(attachment.name), type: String(attachment.type || 'application/octet-stream').slice(0,160), size: Number(attachment.size) } } : {}), at: Date.now() };
     group.messages[channelId] ||= []; group.messages[channelId].push(message); group.messages[channelId] = group.messages[channelId].slice(-MAX_MESSAGES_PER_CHAT); save();
     for (const member of group.members) {
       if (member === nick) continue;
@@ -1090,8 +1177,8 @@ io.on('connection', (socket) => {
     if (rejectIfMuted(socket)) return;
     const me = socket.data.nickname;
     const to = cleanNick(payload?.to);
-    const body = String(payload?.text ?? '').trim().slice(0, 2000);
-    if (!me || !to || to === me || !body) return;
+    const body = String(payload?.text ?? '').trim().slice(0, 2000), attachment = payload?.attachment;
+    if (!me || !to || to === me || (!body && !attachment)) return;
 
     const mine = registry.get(me)?.friends;
     const theirs = registry.get(to)?.friends;
@@ -1106,9 +1193,12 @@ io.on('connection', (socket) => {
       from: me,
       to,
       text: body,
+      ...(attachment && s3 && String(attachment.key || '').startsWith('direct/' + encodeURIComponent([me,to].sort()[0]) + '/' + encodeURIComponent([me,to].sort()[1]) + '/') && Number.isSafeInteger(Number(attachment.size)) && Number(attachment.size) > 0 && Number(attachment.size) <= MAX_UPLOAD_BYTES ? { attachment: { key: attachment.key, name: safeFileName(attachment.name), type: String(attachment.type || 'application/octet-stream').slice(0,160), size: Number(attachment.size) } } : {}),
       at: Date.now(),
     };
 
+    if (attachment && !message.attachment) return;
+    if (message.attachment) { try { const h = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: message.attachment.key })); if (Number(h.ContentLength) !== message.attachment.size) return; } catch { return; } }
     list.push(message);
     conversations.set(key, list.slice(-MAX_MESSAGES_PER_CHAT));
     save();
