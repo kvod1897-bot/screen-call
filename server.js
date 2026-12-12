@@ -1050,7 +1050,7 @@ io.on('connection', (socket) => {
     if (!nick || !group?.members.includes(nick) || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
     socket.emit('group-chat-history', { groupId: group.id, channelId, messages: (group.messages[channelId] || []).slice(-MAX_MESSAGES_PER_CHAT) });
   });
-  socket.on('group-chat-send', payload => {
+  socket.on('group-chat-send', async payload => {
     if (rejectIfMuted(socket)) return;
     const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || '')), channelId = String(payload?.channelId || ''), body = String(payload?.text || '').trim().slice(0, 2000), attachment = payload?.attachment;
     if (!nick || !group?.members.includes(nick) || (!body && !attachment) || !group.channels.some(c => c.id === channelId && c.type === 'text')) return;
@@ -1173,7 +1173,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('chat-send', (payload) => {
+  socket.on('chat-send', async (payload) => {
     if (rejectIfMuted(socket)) return;
     const me = socket.data.nickname;
     const to = cleanNick(payload?.to);
