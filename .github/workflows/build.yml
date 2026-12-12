@@ -231,8 +231,8 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is not set; Android push notifications will be unavailable in this APK."
-            exit 0
+            echo "::error::GOOGLE_SERVICES_JSON_BASE64 is required. Add the Android google-services.json (Base64) as a GitHub Actions secret before building an APK with push notifications."
+            exit 1
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
           python3 - <<'PY'
@@ -250,7 +250,19 @@ jobs:
           PY
 
       - name: Sync Android project
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          plugin_file = Path("android/app/src/main/assets/capacitor.plugins.json")
+          if not plugin_file.exists():
+              raise SystemExit("Capacitor plugin registry was not generated.")
+          plugins = json.loads(plugin_file.read_text(encoding="utf-8"))
+          if not any("PushNotifications" in json.dumps(item) for item in plugins):
+              raise SystemExit("PushNotifications is missing from the native Android plugin registry.")
+          print("PushNotifications is registered in the Android APK.")
+          PY
       - name: Build APK
         run: |
           cd android
