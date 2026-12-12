@@ -47,6 +47,16 @@ const activeCallBanner = $('active-call-banner');
 const activeCallLabel = $('active-call-label');
 const callDrawer = $('call-drawer');
 const callDrawerHome = $('call-drawer-home');
+const dmCallBtn = $('dm-call-btn');
+const createVoiceChannelBtn = $('create-voice-channel');
+const groupCallPanel = $('group-call-panel');
+const groupCallTitle = $('group-call-title');
+const groupCallCount = $('group-call-count');
+const groupScreenGrid = $('group-screen-grid');
+const groupScreenShareBtn = $('group-screen-share-btn');
+const groupCallMicBtn = $('group-call-mic-btn');
+const groupCallLeaveBtn = $('group-call-leave-btn');
+const callDrawerTitle = $('call-drawer-title');
 const profileCardOpen = $('profile-card-open');
 const workspaceClose = $('workspace-close');
 const serverListEl = $('server-list');
@@ -145,6 +155,7 @@ let activeChannelId = null;
 let activeFriend = null;
 let workspaceMessagesData = [];
 let groupVoice = null;
+let groupScreenStream = null;
 const groupVoicePeers = new Map();
 
 /* ================= ICE / TURN ================= */
@@ -343,6 +354,7 @@ function renderChatMessages() {
 function openChat(friendName) {
   openWorkspace();
   workspaceMode = 'dm'; activeFriend = friendName; selectedChat = friendName;
+  if (dmCallBtn) dmCallBtn.hidden = false;
   activeGroupId = null; activeChannelId = null;
   workspaceTitle.textContent = 'Личные сообщения';
   workspaceChannelTitle.textContent = friendName;
@@ -520,6 +532,7 @@ function renderWorkspaceNav() {
     }
   }
   createChannelBtn.hidden=!(group&&group.owner===me);
+  if (createVoiceChannelBtn) createVoiceChannelBtn.hidden=!(group&&group.owner===me);
   inviteGroupBtn.hidden=!(group&&group.owner===me);
   leaveGroupCallBtn.hidden=!groupVoice;
   groupMicBtn.hidden=!groupVoice;
@@ -529,6 +542,7 @@ function openGroup(groupId) {
   const group=groups.find(g=>g.id===groupId);if(!group)return;
   if(groupVoice&&groupVoice.groupId!==groupId)leaveGroupVoice();
   workspaceMode='group';activeGroupId=groupId;activeFriend=null;
+  if (dmCallBtn) dmCallBtn.hidden = true;
   const first=group.channels.find(c=>c.type==='text');
   renderWorkspaceNav();
   if(first)openGroupChannel(groupId,first.id);
@@ -538,6 +552,8 @@ function openGroupChannel(groupId,channelId) {
   const group=groups.find(g=>g.id===groupId),channel=group?.channels.find(c=>c.id===channelId&&c.type==='text');
   if(!channel)return;
   workspaceMode='group';activeGroupId=groupId;activeChannelId=channelId;activeFriend=null;
+  if (dmCallBtn) dmCallBtn.hidden = true;
+  workspaceMessages.hidden=false;workspaceChatForm.hidden=false;
   workspaceChannelTitle.textContent='# '+channel.name;workspaceSubtitle.textContent=group.name+' · '+group.members.length+' участн.';
   workspaceChatInput.disabled=false;workspaceChatForm.querySelector('button').disabled=false;
   leaveGroupCallBtn.hidden=true;renderWorkspaceNav();
@@ -547,7 +563,9 @@ function openGroupChannel(groupId,channelId) {
 
 function groupVoiceClosePeer(id) {
   const entry=groupVoicePeers.get(id);if(!entry)return;
-  entry.pc.close();groupVoicePeers.delete(id);document.getElementById('group-audio-'+id)?.remove();
+  entry.pc.close();groupVoicePeers.delete(id);document.getElementById('group-audio-'+id)?.remove();document.getElementById('group-screen-tile-'+id)?.remove();
+  if(groupCallCount&&groupVoice)groupCallCount.textContent=`${groupVoicePeers.size+1} участн.`;
+  if(groupScreenGrid&&!groupScreenGrid.querySelector('video')){const empty=document.createElement('div');empty.className='group-screen-empty';empty.textContent='Демонстрация экрана появится здесь';groupScreenGrid.append(empty);}
 }
 function createGroupVoicePeer(id,nickname,offer) {
   if(groupVoicePeers.has(id))return groupVoicePeers.get(id);
@@ -557,11 +575,18 @@ function createGroupVoicePeer(id,nickname,offer) {
   if(track)peer.addTrack(track,stream);
   peer.onicecandidate=({candidate})=>{if(candidate&&groupVoice)socket.emit('group-voice-signal',{to:id,data:{candidate}});};
   peer.ontrack=({track})=>{
-    let audio=document.getElementById('group-audio-'+id);
-    if(!audio){audio=document.createElement('audio');audio.id='group-audio-'+id;audio.autoplay=true;groupAudioBox.append(audio);}
-    audio.srcObject=new MediaStream([track]);audio.play().catch(()=>{});
+    if(track.kind==='video'){
+      let tile=document.getElementById('group-screen-tile-'+id);
+      if(!tile){tile=document.createElement('div');tile.id='group-screen-tile-'+id;tile.className='group-screen-tile';const video=document.createElement('video');video.autoplay=true;video.playsInline=true;const label=document.createElement('small');label.textContent=nickname+' · экран';tile.append(video,label);groupScreenGrid.querySelector('.group-screen-empty')?.remove();groupScreenGrid.append(tile);}
+      const video=tile.querySelector('video');video.srcObject=new MediaStream([track]);video.play().catch(()=>{});
+    }else{
+      let audio=document.getElementById('group-audio-'+id);
+      if(!audio){audio=document.createElement('audio');audio.id='group-audio-'+id;audio.autoplay=true;groupAudioBox.append(audio);}
+      audio.srcObject=new MediaStream([track]);audio.play().catch(()=>{});
+    }
   };
-  const entry={pc:peer,pending,nickname};groupVoicePeers.set(id,entry);
+  const entry={pc:peer,pending,nickname,screenSender:null};groupVoicePeers.set(id,entry);
+  if(groupScreenStream?.getVideoTracks()[0])entry.screenSender=peer.addTrack(groupScreenStream.getVideoTracks()[0],groupScreenStream);
   if(offer)peer.createOffer().then(o=>peer.setLocalDescription(o)).then(()=>socket.emit('group-voice-signal',{to:id,data:{description:peer.localDescription}})).catch(e=>console.warn('Group voice offer',e));
   return entry;
 }
@@ -588,20 +613,56 @@ async function joinGroupVoice(groupId,channelId) {
     await ensureMic();micOn=true;
     groupVoice={groupId,channelId};
     socket.emit('group-voice-join',{groupId,channelId});
+    if(groupScreenGrid){groupScreenGrid.replaceChildren();const empty=document.createElement('div');empty.className='group-screen-empty';empty.textContent='Демонстрация экрана появится здесь';groupScreenGrid.append(empty);}
+    workspaceMessages.hidden=true;workspaceChatForm.hidden=true;callDrawer.hidden=false;updateCallPresentation();
     workspaceChannelTitle.textContent='♫ Голосовой канал';
     workspaceSubtitle.textContent='Подключение микрофона…';
-    leaveGroupCallBtn.hidden=false;groupMicBtn.hidden=false;groupMicBtn.textContent='Микрофон вкл';renderWorkspaceNav();
+    leaveGroupCallBtn.hidden=false;groupMicBtn.hidden=false;groupMicBtn.textContent='Микрофон вкл';if(groupCallMicBtn)groupCallMicBtn.textContent='Микрофон вкл';renderWorkspaceNav();updateCallPresentation();
   }catch(e){toast('Не удалось включить микрофон: '+e.message);}
 }
 function leaveGroupVoice() {
+  if(groupScreenStream){groupScreenStream.getTracks().forEach(t=>t.stop());groupScreenStream=null;}
   socket.emit('group-voice-leave');groupVoice=null;
+  if(groupScreenShareBtn)groupScreenShareBtn.textContent='▣ Демонстрация экрана';
+  if(groupScreenGrid){groupScreenGrid.replaceChildren();const empty=document.createElement('div');empty.className='group-screen-empty';empty.textContent='Демонстрация экрана появится здесь';groupScreenGrid.append(empty);}
+  workspaceMessages.hidden=false;workspaceChatForm.hidden=false;
   for(const id of [...groupVoicePeers.keys()])groupVoiceClosePeer(id);
   leaveGroupCallBtn.hidden=true;groupMicBtn.hidden=true;
   if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
   micOutputStream=null;micOn=false;
   if(micAudioContext){micAudioContext.close().catch(()=>{});micAudioContext=null;}
   try{const nativeCall=window.Capacitor?.Plugins?.CallForeground;if(nativeCall?.stop)nativeCall.stop();}catch{}
-  renderWorkspaceNav();
+  renderWorkspaceNav();updateCallPresentation();
+}
+
+async function startGroupScreenShare(){
+  if(!groupVoice)return;
+  if(groupScreenStream){stopGroupScreenShare();return;}
+  try{
+    groupScreenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const track=groupScreenStream.getVideoTracks()[0];
+    track.addEventListener('ended',stopGroupScreenShare,{once:true});
+    for(const entry of groupVoicePeers.values()){
+      entry.screenSender=entry.pc.addTrack(track,groupScreenStream);
+      if(entry.pc.signalingState==='stable'){
+        const offer=await entry.pc.createOffer();await entry.pc.setLocalDescription(offer);
+        socket.emit('group-voice-signal',{to:[...groupVoicePeers.entries()].find(([,v])=>v===entry)?.[0],data:{description:entry.pc.localDescription}});
+      }
+    }
+    if(groupScreenShareBtn)groupScreenShareBtn.textContent='Остановить демонстрацию';
+    toast('Демонстрация экрана запущена');
+  }catch(error){if(error.name!=='NotAllowedError')toast('Не удалось показать экран: '+error.message);groupScreenStream=null;}
+}
+async function stopGroupScreenShare(){
+  if(!groupScreenStream)return;
+  const stream=groupScreenStream;groupScreenStream=null;
+  for(const [id,entry] of groupVoicePeers){
+    if(entry.screenSender){entry.pc.removeTrack(entry.screenSender);entry.screenSender=null;
+      if(entry.pc.signalingState==='stable')try{const offer=await entry.pc.createOffer();await entry.pc.setLocalDescription(offer);socket.emit('group-voice-signal',{to:id,data:{description:entry.pc.localDescription}});}catch(e){console.warn('Group screen renegotiation',e);}
+    }
+  }
+  stream.getTracks().forEach(t=>t.stop());
+  if(groupScreenShareBtn)groupScreenShareBtn.textContent='▣ Демонстрация экрана';
 }
 
 function setRemoteScreen(on) {
@@ -1404,11 +1465,10 @@ socket.on('call-declined', ({ by }) => {
   toast(`${by} отклонил звонок`);
 });
 
-socket.on('call-failed', ({ to }) => {
+socket.on('call-failed', ({ to, reason }) => {
   pendingOutgoing = null;
   refresh();
-
-  toast(`${to} не отвечает`);
+  toast(reason==='offline' ? `${to} сейчас не в сети. Уведомление о звонке отправлено.` : `${to} не отвечает`);
 });
 
 socket.on('call-started', async ({ peer, initiator }) => {
@@ -1472,9 +1532,11 @@ socket.on('group-voice-peers', ({groupId,channelId,peers}) => {
   if(!groupVoice||groupVoice.groupId!==groupId||groupVoice.channelId!==channelId)return;
   workspaceSubtitle.textContent='В голосовом канале';
   for(const peer of peers||[])createGroupVoicePeer(peer.id,peer.nickname,String(socket.id).localeCompare(String(peer.id))<0);
+  if(groupCallCount)groupCallCount.textContent=`${groupVoicePeers.size+1} участн.`;
 });
 socket.on('group-voice-peer-joined', ({id,nickname}) => {
   if(groupVoice)createGroupVoicePeer(id,nickname,String(socket.id).localeCompare(String(id))<0);
+  if(groupCallCount&&groupVoice)groupCallCount.textContent=`${groupVoicePeers.size+1} участн.`;
 });
 socket.on('group-voice-peer-left', ({peerId}) => groupVoiceClosePeer(peerId));
 socket.on('group-voice-signal', ({from,data}) => handleGroupVoiceSignal(from,data));
@@ -1600,11 +1662,24 @@ function renderFriends() {
 
 function updateCallPresentation() {
   if (!activeCallBanner || !callDrawer) return;
-  const visible = call.active || !!pendingOutgoing;
+  const groupActive = !!groupVoice;
+  const visible = call.active || !!pendingOutgoing || groupActive;
   activeCallBanner.hidden = !visible;
   workspace.classList.toggle('has-active-call', visible);
-  activeCallLabel.textContent = call.active ? `Идёт звонок с ${call.peer}` : `Вызываем ${pendingOutgoing}…`;
-  if (!visible) callDrawer.hidden = true;
+  activeCallLabel.textContent = groupActive ? 'Голосовой канал открыт' : (call.active ? `Идёт звонок с ${call.peer}` : `Вызываем ${pendingOutgoing}…`);
+  if (groupCallPanel) groupCallPanel.hidden = !groupActive;
+  if (callDrawerTitle) callDrawerTitle.textContent = groupActive ? 'Групповой звонок' : 'Экран звонка';
+  if (groupActive) {
+    if (callDrawer) callDrawer.hidden = false;
+    if ($('call-stage-slot')) $('call-stage-slot').hidden = true;
+    if ($('call-controls-slot')) $('call-controls-slot').hidden = true;
+    if (groupCallTitle) groupCallTitle.textContent = groups.find(g=>g.id===groupVoice.groupId)?.channels.find(ch=>ch.id===groupVoice.channelId)?.name || 'Голосовой канал';
+    if (groupCallCount) groupCallCount.textContent = `${groupVoicePeers.size + 1} участн.`;
+  } else {
+    if ($('call-stage-slot')) $('call-stage-slot').hidden = false;
+    if ($('call-controls-slot')) $('call-controls-slot').hidden = false;
+    if (!visible) callDrawer.hidden = true;
+  }
 }
 
 function updateUi() {
@@ -2047,7 +2122,7 @@ notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 profileSettingsOpen?.addEventListener('click', openProfileSettings);
 profileCardOpen?.addEventListener('click', openProfileSettings);
 activeCallBanner?.addEventListener('click', () => {
-  if (!call.active) return;
+  if (!call.active && !groupVoice) return;
   callDrawer.hidden = !callDrawer.hidden;
 });
 callDrawerHome?.addEventListener('click', () => {
@@ -2124,9 +2199,11 @@ profileSettingsForm?.addEventListener('submit', event => {
   closeProfileSettings();
 });
 openWorkspaceBtn.addEventListener('click',openWorkspace);
+dmCallBtn?.addEventListener('click',()=>{ if(activeFriend) startCall(activeFriend); });
 workspaceClose.addEventListener('click',closeWorkspace);
 dmHomeBtn.addEventListener('click',()=>{
   workspaceMode='dm';activeGroupId=null;activeChannelId=null;activeFriend=null;
+  if (dmCallBtn) dmCallBtn.hidden = true;
   workspaceTitle.textContent='Личные сообщения';workspaceChannelTitle.textContent='Выбери друга';
   workspaceSubtitle.textContent='Переписка один на один';workspaceChatInput.disabled=true;
   workspaceChatForm.querySelector('button').disabled=true;leaveGroupCallBtn.hidden=true;
@@ -2155,14 +2232,11 @@ inviteGroupBtn.addEventListener('click', () => {
 });
 createChannelBtn.addEventListener('click', () => {
   if (!activeGroupId) return;
-  showActionDialog({
-    title: 'Создать канал',
-    label: 'Название канала',
-    placeholder: 'Например: новости',
-    maxLength: 24,
-    submitText: 'Создать текстовый канал',
-    onSubmit: (name) => socket.emit('group-channel-create', { groupId: activeGroupId, name, type: 'text' })
-  });
+  showActionDialog({title:'Создать текстовый канал',label:'Название канала',placeholder:'Например: новости',maxLength:24,submitText:'Создать',onSubmit:(name)=>socket.emit('group-channel-create',{groupId:activeGroupId,name,type:'text'})});
+});
+createVoiceChannelBtn?.addEventListener('click',()=>{
+  if(!activeGroupId)return;
+  showActionDialog({title:'Создать голосовой канал',label:'Название голосовой комнаты',placeholder:'Например: Общение',maxLength:24,submitText:'Создать голосовой канал',onSubmit:(name)=>socket.emit('group-channel-create',{groupId:activeGroupId,name,type:'voice'})});
 });
 workspaceChatForm.addEventListener('submit',e=>{
   e.preventDefault();const text=workspaceChatInput.value.trim();if(!text)return;
@@ -2171,12 +2245,16 @@ workspaceChatForm.addEventListener('submit',e=>{
   workspaceChatInput.value='';
 });
 leaveGroupCallBtn.addEventListener('click',leaveGroupVoice);
+groupCallLeaveBtn?.addEventListener('click',leaveGroupVoice);
+groupScreenShareBtn?.addEventListener('click',startGroupScreenShare);
+groupCallMicBtn?.addEventListener('click',()=>groupMicBtn.click());
 groupMicBtn.addEventListener('click',()=>{
   if(!groupVoice||!micStream)return;
   micOn=!micOn;
   for(const track of micStream.getAudioTracks())track.enabled=micOn;
   groupMicBtn.textContent=micOn?'Микрофон вкл':'Микрофон выкл';
-  groupMicBtn.classList.toggle('off',!micOn);
+  if(groupCallMicBtn)groupCallMicBtn.textContent=groupMicBtn.textContent;
+  groupMicBtn.classList.toggle('off',!micOn);if(groupCallMicBtn)groupCallMicBtn.classList.toggle('off',!micOn);
 });
 
 sysChk.addEventListener('change', () => {
