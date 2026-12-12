@@ -336,7 +336,7 @@ async function getFileUser(req) {
   const entry = [...registry.entries()].find(([, user]) => user.ownerUid === decoded.uid);
   return entry ? { uid: decoded.uid, nickname: entry[0] } : null;
 }
-function safeFileName(value) { return String(value || 'file').replace(/[\\\\/\\0-\\x1f]/g, '_').trim().slice(0, 180) || 'file'; }
+function safeFileName(value) { return String(value || 'file').replace(/[\\\/\\0-\\x1f]/g, '_').trim().slice(0, 180) || 'file'; }
 function makeFileKey(scope, nick, body) {
   const id = crypto.randomUUID(), name = safeFileName(body.name);
   if (scope === 'direct') { const pair = [nick, body.to].sort(); return 'direct/' + encodeURIComponent(pair[0]) + '/' + encodeURIComponent(pair[1]) + '/' + id + '-' + name; }
@@ -387,7 +387,7 @@ app.get('/api/files/url', async (req, res) => {
     else if (parts[0] === 'avatars' && parts[1] === 'channels') allowed = !!groups.get(parts[2])?.members.includes(user.nickname);
     if (!allowed) return res.status(403).json({ error: 'Нет доступа к этому файлу.' });
     const head = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: key }));
-    const type = String(head.ContentType || 'application/octet-stream'), inline = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(type);
+    const type = String(head.ContentType || 'application/octet-stream'), inline = /^image\/(png|jpeg|gif|webp|avif)$/i.test(type);
     const fileName = parts[parts.length - 1].replace(/^[0-9a-f-]+-/, '');
     const disposition = (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(fileName);
     const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: FILE_BUCKET, Key: key, ResponseContentDisposition: disposition }), { expiresIn: 3600 });
