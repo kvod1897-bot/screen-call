@@ -18,7 +18,8 @@
     "socket.io": "^4.8.1",
     "@capacitor/core": "^7.4.3",
     "firebase-admin": "^13.4.0",
-    "@capacitor/push-notifications": "^7.0.2"
+    "@capacitor/push-notifications": "^7.0.2",
+    "@neondatabase/serverless": "^1.0.2"
   },
   "devDependencies": {
     "electron": "^37.2.6",
