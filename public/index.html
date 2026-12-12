@@ -192,7 +192,14 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script type="module" src="firebase-auth.js?v=20261212-3"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "@capacitor/core": "https://esm.sh/@capacitor/core@7.4.3"
+      }
+    }
+  </script>
+  <script type="module" src="firebase-auth.js?v=20261212-4"></script>
   <script src="app.js?v=20261212-5"></script>
 </body>
 </html>
