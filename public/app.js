@@ -1591,7 +1591,7 @@ socket.on('chat-message', (message) => {
     if (selectedChat === message.to && !chatMessages.some((m) => m.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
-      if(workspaceMode==='dm'&&activeFriend===message.to){workspaceMessagesData.push(message);renderWorkspaceMessages();}
+      if(workspaceMode==='dm'&&activeFriend===message.to&&!workspaceMessagesData.some(m=>m.id===message.id)){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
     return;
   }
@@ -1600,7 +1600,7 @@ socket.on('chat-message', (message) => {
     if (!chatMessages.some((m) => m.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
-      if(workspaceMode==='dm'&&activeFriend===message.from){workspaceMessagesData.push(message);renderWorkspaceMessages();}
+      if(workspaceMode==='dm'&&activeFriend===message.from&&!workspaceMessagesData.some(m=>m.id===message.id)){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
   } else {
     toast(`Новое сообщение от ${message.from}`);
@@ -2356,11 +2356,19 @@ function chooseWorkspacePhoto(scope) {
   picker.onchange = async () => { const file = picker.files?.[0]; if(!file)return; try { await uploadWorkspaceFile(file, scope); toast('Фото загружено'); } catch(error) { toast(error.message || 'Не удалось загрузить фото.'); } };
   picker.click();
 }
+let workspaceMessageSending = false;
 workspaceChatForm.addEventListener('submit',e=>{
-  e.preventDefault();const text=workspaceChatInput.value.trim();if(!text)return;
-  if(workspaceMode==='dm'&&activeFriend)socket.emit('chat-send',{to:activeFriend,text});
-  else if(workspaceMode==='group'&&activeGroupId&&activeChannelId)socket.emit('group-chat-send',{groupId:activeGroupId,channelId:activeChannelId,text});
+  e.preventDefault();
+  const text=workspaceChatInput.value.trim();
+  if(!text || workspaceMessageSending)return;
+  if(!(workspaceMode==='dm'&&activeFriend) && !(workspaceMode==='group'&&activeGroupId&&activeChannelId))return;
+  workspaceMessageSending=true;
+  const sendButton=$('workspace-send-btn');
+  if(sendButton)sendButton.disabled=true;
+  if(workspaceMode==='dm')socket.emit('chat-send',{to:activeFriend,text});
+  else socket.emit('group-chat-send',{groupId:activeGroupId,channelId:activeChannelId,text});
   workspaceChatInput.value='';
+  setTimeout(()=>{workspaceMessageSending=false;if(sendButton)sendButton.disabled=!workspaceChatInput.value.trim();},900);
 });
 leaveGroupCallBtn.addEventListener('click',leaveGroupVoice);
 groupCallLeaveBtn?.addEventListener('click',leaveGroupVoice);
