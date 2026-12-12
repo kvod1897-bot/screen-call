@@ -350,3 +350,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .group-call-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:6px}
 .group-call-controls button{min-height:42px}
 @media(max-width:700px){.call-drawer{inset:70px 8px 10px 8px;padding:10px}.group-call-controls{gap:7px}.group-call-controls button{flex:1;min-width:105px}.group-screen-grid{min-height:150px;padding:7px}}
+
+/* Вложения и фотографии групп/каналов */
+.workspace-chat-form{align-items:center}
+#workspace-attach-btn{min-width:44px;min-height:44px;border:1px solid #39465d;border-radius:12px;font-size:20px}
+.message-attachment{display:flex;flex-direction:column;gap:7px;margin-top:8px;max-width:min(520px,100%)}
+.message-attachment-image{display:block;max-width:min(440px,100%);max-height:360px;object-fit:contain;border-radius:12px;border:1px solid #46536a;cursor:zoom-in;background:#0b111c}
+.message-attachment-link{color:#a9caff;overflow-wrap:anywhere;font-size:13px;text-decoration:none;padding:8px 10px;border:1px solid #485b78;border-radius:9px;background:#1a2a41}
+.message-attachment-link:hover{background:#263e5e}
+.group-rail-photo{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.channel-photo{width:18px;height:18px;border-radius:5px;object-fit:cover;vertical-align:middle}
+@media(max-width:620px){.message-attachment-image{max-height:240px}#workspace-attach-btn{min-width:38px}}
