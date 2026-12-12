@@ -329,12 +329,38 @@ app.get('/api/push/config', (_req, res) => {
 
 
 async function getFileUser(req) {
-  if (!firebaseAdminAuth) return null;
   const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
   if (!bearer) return null;
-  const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
-  const entry = [...registry.entries()].find(([, user]) => user.ownerUid === decoded.uid);
-  return entry ? { uid: decoded.uid, nickname: entry[0] } : null;
+
+  let uid = '';
+  try {
+    if (firebaseAdminAuth) {
+      const decoded = await firebaseAdminAuth.verifyIdToken(bearer);
+      uid = decoded.uid;
+    } else if (FIREBASE_API_KEY) {
+      // Firebase Admin не обязателен для проверки пользовательского ID-токена:
+      // используем тот же Identity Toolkit, который уже применяется при входе Socket.IO.
+      const response = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: bearer }),
+          signal: AbortSignal.timeout(8000)
+        }
+      );
+      if (!response.ok) return null;
+      const data = await response.json();
+      uid = String(data.users?.[0]?.localId || '');
+    }
+  } catch (error) {
+    console.warn('Не удалось проверить токен загрузки:', error.message);
+    return null;
+  }
+
+  if (!uid) return null;
+  const entry = [...registry.entries()].find(([, user]) => user.ownerUid === uid);
+  return entry ? { uid, nickname: entry[0] } : null;
 }
 function safeFileName(value) { return String(value || 'file').replace(/[\\\/\\0-\\x1f]/g, '_').trim().slice(0, 180) || 'file'; }
 function makeFileKey(scope, nick, body) {
