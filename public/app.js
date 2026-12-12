@@ -1787,6 +1787,20 @@ function setAuthMode(mode) {
   showAuthError('');
 }
 
+async function waitForAuthResponse(promise, message, timeoutMs = 20000) {
+  let timeoutId;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+      })
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 $('auth-login-tab').addEventListener('click', () => setAuthMode('login'));
 $('auth-register-tab').addEventListener('click', () => setAuthMode('register'));
 
@@ -1826,13 +1840,13 @@ $('login-form').addEventListener('submit', async (e) => {
     if (!window.ScreenCallAuth) throw new Error('Модуль авторизации ещё загружается. Обнови страницу.');
     if (authMode === 'register') {
       localStorage.setItem('sc-nick', nick);
-      await window.ScreenCallAuth.register(email, password);
+      await waitForAuthResponse(window.ScreenCallAuth.register(email, password), 'Firebase не ответил за 20 секунд. Проверь интернет и настройки Firebase, затем попробуй ещё раз.');
       authHint.textContent = 'Аккаунт создан. Открой письмо от Firebase и подтверди почту, затем нажми «Я подтвердил почту».';
       authResend.hidden = false;
       authConfirmed.hidden = false;
     } else {
-      const credential = await window.ScreenCallAuth.login(email, password);
-      await credential.user.reload();
+      const credential = await waitForAuthResponse(window.ScreenCallAuth.login(email, password), 'Firebase не ответил за 20 секунд. Проверь интернет и настройки Firebase, затем попробуй ещё раз.');
+      await waitForAuthResponse(credential.user.reload(), 'Firebase не смог проверить аккаунт за 20 секунд. Попробуй ещё раз.');
       if (!credential.user.emailVerified) {
         authHint.textContent = 'Почта ещё не подтверждена. Проверь входящие и папку «Спам».';
         authResend.hidden = false;
@@ -1854,7 +1868,7 @@ $('login-form').addEventListener('submit', async (e) => {
 
       // Перед подключением явно передаём Firebase ID token в Socket.IO.
       // Это исключает гонку, когда ПК ещё не успел обновить состояние авторизации.
-      const idToken = await credential.user.getIdToken();
+      const idToken = await waitForAuthResponse(credential.user.getIdToken(), 'Не удалось получить токен входа от Firebase. Попробуй ещё раз.');
       socket.auth = { token: idToken };
       if (socket.connected) socket.disconnect();
       socket.connect();
