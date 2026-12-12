@@ -86,7 +86,7 @@
 
   <main id="chat-workspace" class="chat-workspace" hidden>
     <button id="active-call-banner" class="active-call-banner" type="button" hidden><span class="call-live-dot"></span><span id="active-call-label">Звонок активен</span><span class="call-banner-hint">Нажми, чтобы открыть экран звонка</span><span class="call-banner-chevron">⌄</span></button>
-    <section id="call-drawer" class="call-drawer" hidden><div class="call-drawer-top"><strong>Экран звонка</strong><button id="call-drawer-close" class="ghost mini" type="button">Свернуть</button></div><div id="call-stage-slot" class="call-stage-slot"></div><div id="call-controls-slot" class="call-controls-slot"></div></section>
+    <section id="call-drawer" class="call-drawer" hidden><div class="call-drawer-top"><strong>Экран звонка</strong><button id="call-drawer-home" class="ghost call-home-x" type="button" title="На главный экран" aria-label="На главный экран">×</button></div><div id="call-stage-slot" class="call-stage-slot"></div><div id="call-controls-slot" class="call-controls-slot"></div></section>
     <aside class="server-rail">
       <button id="workspace-close" class="rail-button close-button" type="button" title="Вернуться к демке">×</button>
       <button id="dm-home" class="rail-button active" type="button" title="Личные сообщения">✉</button>
@@ -102,7 +102,7 @@
     <section class="workspace-main">
       <header class="workspace-header">
         <div><strong id="workspace-channel-title">Личные сообщения</strong><small id="workspace-subtitle">Выбери друга или группу</small></div>
-        <div class="workspace-actions"><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button><button id="workspace-x" class="ghost close-x" type="button" title="Вернуться к демке">×</button></div>
+        <div class="workspace-actions"><button id="group-mic-btn" class="toggle mini" type="button" hidden>Микрофон выкл</button><button id="leave-group-call" class="danger mini" type="button" hidden>Выйти из голоса</button></div>
       </header>
       <div id="workspace-messages" class="workspace-messages"><div class="workspace-welcome">Выбери друга или канал слева.</div></div>
       <form id="workspace-chat-form" class="workspace-chat-form"><input id="workspace-chat-input" placeholder="Написать сообщение..." maxlength="2000" autocomplete="off" disabled /><button class="primary" type="submit" disabled>Отправить</button></form>
@@ -203,6 +203,6 @@
     }
   </script>
   <script type="module" src="firebase-auth.js?v=20261212-6"></script>
-  <script src="app.js?v=20261212-5"></script>
+  <script src="app.js?v=20261212-6"></script>
 </body>
 </html>
