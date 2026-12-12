@@ -329,7 +329,7 @@ app.get('/api/push/config', (_req, res) => {
 
 
 async function getFileUser(req) {
-  const bearer = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+  const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
   if (!bearer) return null;
 
   let uid = '';
