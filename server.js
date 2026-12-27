@@ -1263,6 +1263,11 @@ io.on('connection', (socket) => {
 
   /* --- друзья --- */
 
+  socket.on('friend-requests-get', () => {
+    const nick = socket.data.nickname;
+    if (nick) socket.emit('friend-requests', friendRequestView(nick));
+  });
+
   socket.on('add-friend', (raw) => {
     const me = socket.data.nickname;
     if (!me) return;
