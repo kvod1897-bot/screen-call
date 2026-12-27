@@ -1152,6 +1152,58 @@ io.on('connection', (socket) => {
     for (const member of group.members) sendGroups(member);
   });
 
+  function closeGroupVoiceChannel(groupId, channelId) {
+    const key = groupId + ':' + channelId;
+    const peers = groupVoiceRooms.get(key);
+    if (!peers) return;
+    for (const socketId of [...peers]) {
+      const peerSocket = io.sockets.sockets.get(socketId);
+      if (peerSocket) {
+        peerSocket.emit('group-voice-force-left', { groupId, channelId });
+        peerSocket.leave('gv:' + key);
+        peerSocket.data.groupVoice = null;
+      }
+    }
+    groupVoiceRooms.delete(key);
+  }
+
+  socket.on('group-channel-delete', payload => {
+    const nick = socket.data.nickname;
+    const group = groups.get(String(payload?.groupId || ''));
+    const channelId = String(payload?.channelId || '');
+    if (!nick || !group || group.owner !== nick) return socket.emit('toast', 'Удалять каналы может только создатель группы');
+    const channel = group.channels.find(ch => ch.id === channelId);
+    if (!channel) return;
+    if (channel.type === 'text' && group.channels.filter(ch => ch.type === 'text').length <= 1) {
+      return socket.emit('toast', 'В группе должен остаться хотя бы один текстовый канал');
+    }
+    if (channel.type === 'voice') closeGroupVoiceChannel(group.id, channelId);
+    group.channels = group.channels.filter(ch => ch.id !== channelId);
+    delete group.messages[channelId];
+    save();
+    for (const member of group.members) {
+      const target = registry.get(member)?.socketId;
+      if (target) io.to(target).emit('group-channel-deleted', { groupId: group.id, channelId, group: groupView(group) });
+    }
+  });
+
+  socket.on('group-delete', payload => {
+    const nick = socket.data.nickname;
+    const group = groups.get(String(payload?.groupId || ''));
+    if (!nick || !group || group.owner !== nick) return socket.emit('toast', 'Удалить группу может только её создатель');
+    for (const channel of group.channels) {
+      if (channel.type === 'voice') closeGroupVoiceChannel(group.id, channel.id);
+    }
+    groups.delete(group.id);
+    save();
+    for (const member of group.members) {
+      const target = registry.get(member)?.socketId;
+      if (target) io.to(target).emit('group-deleted', { groupId: group.id, groupName: group.name });
+      sendGroups(member);
+    }
+    socket.emit('toast', 'Группа «' + group.name + '» удалена');
+  });
+
   socket.on('group-media-set', async payload => {
     const nick = socket.data.nickname, group = groups.get(String(payload?.groupId || ''));
     const channelId = String(payload?.channelId || ''), key = String(payload?.key || '');
