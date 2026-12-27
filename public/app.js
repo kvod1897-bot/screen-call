@@ -1963,6 +1963,11 @@ function renderFriendCenter() {
   const incoming = friendRequests.incoming || [];
   const outgoing = friendRequests.outgoing || [];
   friendInCount.textContent = String(incoming.length);
+  const friendBadge = $('friend-center-badge');
+  if (friendBadge) {
+    friendBadge.textContent = incoming.length > 9 ? '9+' : String(incoming.length);
+    friendBadge.hidden = incoming.length === 0;
+  }
   friendIncomingList.replaceChildren();
   friendOutgoingList.replaceChildren();
   if (!incoming.length) friendIncomingList.innerHTML = '<p class="hint">Пока заявок нет.</p>';
@@ -1984,7 +1989,7 @@ function renderFriendCenter() {
     row.append(name, status); friendOutgoingList.append(row);
   });
 }
-friendCenterOpen?.addEventListener('click', () => { renderFriendCenter(); friendCenterModal.hidden = false; friendCenterInput.focus(); });
+friendCenterOpen?.addEventListener('click', () => { socket.emit('friend-requests-get'); renderFriendCenter(); friendCenterModal.hidden = false; friendCenterInput.focus(); });
 friendCenterClose?.addEventListener('click', () => { friendCenterModal.hidden = true; });
 friendCenterModal?.addEventListener('click', e => { if (e.target === friendCenterModal) friendCenterModal.hidden = true; });
 friendCenterForm?.addEventListener('submit', e => {
