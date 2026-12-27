@@ -683,7 +683,7 @@ function getUser(nick) {
   let u = registry.get(nick);
 
   if (!u) {
-    u = { friends: new Set(), socketId: null, ownerUid: null, lastSeen: null, profile: { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' } };
+    u = { friends: new Set(), friendRequestsIn: new Set(), friendRequestsOut: new Set(), socketId: null, ownerUid: null, lastSeen: null, profile: { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' } };
     registry.set(nick, u);
   }
 
@@ -721,7 +721,7 @@ function createDatabaseSnapshot() {
   const out = {};
   for (const [nick, u] of registry) {
     if (u.friends.size || u.ownerUid) {
-      out[nick] = { friends: [...u.friends], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
+      out[nick] = { friends: [...u.friends], friendRequestsIn: [...(u.friendRequestsIn || [])], friendRequestsOut: [...(u.friendRequestsOut || [])], ownerUid: u.ownerUid || null, profile: sanitizeProfile(u.profile) };
     }
   }
   out._messages = Object.fromEntries(conversations);
@@ -820,6 +820,15 @@ async function loadDatabase() {
 }
 
 const isOnline = (nick) => !!registry.get(nick)?.socketId;
+
+function friendRequestView(nick) {
+  const user = registry.get(nick);
+  if (!user) return { incoming: [], outgoing: [] };
+  return {
+    incoming: [...(user.friendRequestsIn || [])].map(name => ({ name, profile: sanitizeProfile(registry.get(name)?.profile) })),
+    outgoing: [...(user.friendRequestsOut || [])].map(name => ({ name, profile: sanitizeProfile(registry.get(name)?.profile) }))
+  };
+}
 
 function friendList(nick) {
   const u = registry.get(nick);
@@ -1198,39 +1207,54 @@ io.on('connection', (socket) => {
 
   socket.on('add-friend', (raw) => {
     const me = socket.data.nickname;
-
     if (!me) return;
-
     const friend = cleanNick(raw);
-
-    if (!friend) {
-      return socket.emit('toast', 'Введи ник друга');
-    }
-
-    if (friend === me) {
-      return socket.emit('toast', 'Это твой собственный ник');
-    }
-
-    getUser(me).friends.add(friend);
-    getUser(friend).friends.add(me);
-
+    if (!friend) return socket.emit('toast', 'Введи ник друга');
+    if (friend === me) return socket.emit('toast', 'Это твой собственный ник');
+    const target = registry.get(friend);
+    if (!target?.ownerUid) return socket.emit('toast', 'Пользователь с таким ником не найден');
+    const mine = getUser(me), theirs = getUser(friend);
+    if (mine.friends.has(friend)) return socket.emit('toast', 'Вы уже друзья');
+    if (mine.friendRequestsOut.has(friend)) return socket.emit('toast', 'Заявка уже отправлена');
+    if (mine.friendRequestsIn.has(friend)) return socket.emit('toast', 'Этот пользователь уже отправил тебе заявку — открой входящие');
+    mine.friendRequestsOut.add(friend);
+    theirs.friendRequestsIn.add(me);
     save();
+    socket.emit('friend-requests', friendRequestView(me));
+    const targetSocket = theirs.socketId;
+    if (targetSocket) io.to(targetSocket).emit('friend-requests', friendRequestView(friend));
+    socket.emit('toast', 'Заявка в друзья отправлена');
+  });
 
+  socket.on('friend-request-accept', raw => {
+    const me = socket.data.nickname;
+    const friend = cleanNick(raw);
+    if (!me || !friend) return;
+    const mine = getUser(me), theirs = getUser(friend);
+    if (!mine.friendRequestsIn.has(friend) || !theirs.friendRequestsOut.has(me)) return socket.emit('toast', 'Заявка уже недоступна');
+    mine.friendRequestsIn.delete(friend); theirs.friendRequestsOut.delete(me);
+    mine.friends.add(friend); theirs.friends.add(me);
+    save();
     socket.emit('friends', friendList(me));
-
-    const fs2 = registry.get(friend)?.socketId;
-
-    if (fs2) {
-      io.to(fs2).emit('friends', friendList(friend));
-      io.to(fs2).emit('toast', `${me} добавил тебя в друзья`);
+    socket.emit('friend-requests', friendRequestView(me));
+    if (theirs.socketId) {
+      io.to(theirs.socketId).emit('friends', friendList(friend));
+      io.to(theirs.socketId).emit('friend-requests', friendRequestView(friend));
+      io.to(theirs.socketId).emit('toast', me + ' принял твою заявку в друзья');
     }
+    socket.emit('toast', 'Теперь вы друзья!');
+  });
 
-    socket.emit(
-      'toast',
-      isOnline(friend)
-        ? `${friend} в сети — можно звонить`
-        : `${friend} добавлен (пока не в сети)`
-    );
+  socket.on('friend-request-decline', raw => {
+    const me = socket.data.nickname;
+    const friend = cleanNick(raw);
+    if (!me || !friend) return;
+    const mine = getUser(me), theirs = getUser(friend);
+    mine.friendRequestsIn.delete(friend); theirs.friendRequestsOut.delete(me);
+    save();
+    socket.emit('friend-requests', friendRequestView(me));
+    if (theirs.socketId) io.to(theirs.socketId).emit('friend-requests', friendRequestView(friend));
+    socket.emit('toast', 'Заявка отклонена');
   });
 
   socket.on('remove-friend', (raw) => {
