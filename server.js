@@ -1039,6 +1039,11 @@ io.on('connection', (socket) => {
     if (!nick) return;
     const user = registry.get(nick);
     const incoming = sanitizeProfile(rawProfile);
+    const unlocked = new Set(user.profile.adventUnlocked || []);
+    for (const [type, field, fallback] of [['avatar','avatar','🙂'],['background','background','midnight'],['frame','frame','none']]) {
+      const exclusive = ADVENT_REWARDS.find(reward => reward.type === type && reward.value === incoming[field]);
+      if (exclusive && !unlocked.has(exclusive.id)) incoming[field] = user.profile[field] || fallback;
+    }
     incoming.adventClaims = user.profile.adventClaims || [];
     incoming.adventUnlocked = user.profile.adventUnlocked || [];
     user.profile = incoming;
