@@ -99,6 +99,99 @@ const myAvatarEl = $('my-avatar');
 const profilePreview = $('profile-preview');
 const profilePreviewAvatar = $('profile-preview-avatar');
 let myProfile = { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' };
+
+const adventModal = $('advent-modal');
+const adventGrid = $('advent-grid');
+const adventStatus = $('advent-status');
+const ADVENT_START_LOCAL = '2026-12-27';
+const ADVENT_REWARDS = [
+  { id:'winter_avatar_santa',type:'avatar',value:'🎅',title:'Санта',icon:'🎅' },
+  { id:'winter_bg_snow',type:'background',value:'winter_snow',title:'Снежное сияние',icon:'❄️' },
+  { id:'winter_frame_ice',type:'frame',value:'winter_ice',title:'Ледяная рамка',icon:'💎' },
+  { id:'winter_avatar_deer',type:'avatar',value:'🦌',title:'Северный олень',icon:'🦌' },
+  { id:'winter_bg_aurora',type:'background',value:'winter_aurora',title:'Северное сияние',icon:'🌌' },
+  { id:'winter_frame_snow',type:'frame',value:'winter_snow',title:'Снежная рамка',icon:'❄️' },
+  { id:'winter_avatar_snowman',type:'avatar',value:'☃️',title:'Снеговик',icon:'☃️' },
+  { id:'winter_bg_night',type:'background',value:'winter_night',title:'Новогодняя ночь',icon:'🌙' },
+  { id:'winter_frame_crystal',type:'frame',value:'winter_crystal',title:'Кристальная рамка',icon:'🔷' },
+  { id:'winter_avatar_tree',type:'avatar',value:'🎄',title:'Ёлочка',icon:'🎄' },
+  { id:'winter_bg_gold',type:'background',value:'winter_gold',title:'Золотой праздник',icon:'✨' },
+  { id:'winter_frame_candy',type:'frame',value:'winter_candy',title:'Карамельная рамка',icon:'🍬' },
+  { id:'winter_avatar_penguin',type:'avatar',value:'🐧',title:'Пингвин',icon:'🐧' },
+  { id:'winter_bg_frost',type:'background',value:'winter_frost',title:'Морозный узор',icon:'🧊' },
+  { id:'winter_frame_crown',type:'frame',value:'winter_crown',title:'Корона Нового года',icon:'👑' }
+];
+function adventDateKey() {
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+function adventCurrentDay() {
+  const today=adventDateKey();
+  const start=new Date(ADVENT_START_LOCAL+'T12:00:00Z');
+  const current=new Date(today+'T12:00:00Z');
+  return today<ADVENT_START_LOCAL||today>'2027-01-10' ? 0 : Math.floor((current-start)/86400000)+1;
+}
+function renderAdventCalendar() {
+  if(!adventGrid)return;
+  const today=adventCurrentDay();
+  const claims=new Set(myProfile.adventClaims||[]);
+  const unlocked=new Set(myProfile.adventUnlocked||[]);
+  adventGrid.replaceChildren();
+  ADVENT_REWARDS.forEach((reward,index)=>{
+    const day=index+1,date=new Date(Date.UTC(2026,11,27+index));
+    const key=date.toISOString().slice(0,10);
+    const claimed=claims.has(key)||unlocked.has(reward.id);
+    const isToday=day===today;
+    const future=today>0&&day>today;
+    const expired=today>0&&day<today&&!claimed;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='advent-day'+(isToday?' today':'')+(claimed?' claimed':'');
+    button.disabled=!isToday||claimed;
+    const lock=document.createElement('span');lock.className='advent-lock';lock.textContent=claimed?'✓':future?'🔒':expired?'·':'✦';
+    const dateLabel=document.createElement('span');dateLabel.className='advent-date';dateLabel.textContent=date.toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+    const gift=document.createElement('span');gift.className='advent-gift';gift.textContent=claimed?'🎁':future?'❄️':expired?'—':reward.icon;
+    const label=document.createElement('span');label.className='advent-label';label.textContent=claimed?'Получено':future?'Скоро':expired?'День прошёл':isToday?'Открыть подарок':'Подарок';
+    button.append(lock,dateLabel,gift,label);
+    if(isToday&&!claimed)button.addEventListener('click',()=>{adventStatus.textContent='Открываем подарок…';button.disabled=true;socket.emit('advent-claim',day);});
+    adventGrid.append(button);
+  });
+  if(!today)adventStatus.textContent=adventDateKey()<'2026-12-27'?'Календарь откроется 27 декабря.':'Новогоднее событие завершено.';
+  else if(claims.has(adventDateKey()))adventStatus.textContent='Подарок за сегодня уже получен. Загляни завтра!';
+  else adventStatus.textContent='Сегодня доступен подарок №'+today+'. Остальные ячейки откроются по дням.';
+}
+function openAdventCalendar(){if(!me)return toast('Сначала войди в аккаунт.');renderAdventCalendar();adventModal.hidden=false;}
+function closeAdventCalendar(){if(adventModal)adventModal.hidden=true;}
+function refreshAdventCosmetics(){
+  const unlocked=new Set(myProfile.adventUnlocked||[]);
+  avatarChoices.querySelectorAll('[data-advent-item]').forEach(node=>node.remove());
+  frameChoices.querySelectorAll('[data-advent-item]').forEach(node=>node.remove());
+  profileBackground.querySelectorAll('option[data-advent-item]').forEach(node=>node.remove());
+  ADVENT_REWARDS.filter(reward=>unlocked.has(reward.id)).forEach(reward=>{
+    if(reward.type==='avatar'){
+      const b=document.createElement('button');b.type='button';b.dataset.avatar=reward.value;b.dataset.adventItem=reward.id;b.title='Эксклюзив: '+reward.title;b.textContent=reward.icon;avatarChoices.append(b);
+    }else if(reward.type==='frame'){
+      const b=document.createElement('button');b.type='button';b.dataset.frame=reward.value;b.dataset.adventItem=reward.id;b.title='Эксклюзив: '+reward.title;b.textContent=reward.title;frameChoices.append(b);
+    }else{
+      const o=document.createElement('option');o.value=reward.value;o.dataset.adventItem=reward.id;o.textContent='❄ '+reward.title;profileBackground.append(o);
+    }
+  });
+}
+function createSnowfall(){
+  const layer=$('snowfall');if(!layer||layer.childElementCount)return;
+  const count=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:38;
+  for(let i=0;i<count;i++){
+    const flake=document.createElement('span');flake.className='snowflake';flake.textContent=['❄','✧','·'][i%3];
+    flake.style.left=(Math.random()*100)+'%';
+    flake.style.setProperty('--snow-size',(5+Math.random()*9)+'px');
+    flake.style.setProperty('--snow-opacity',(0.22+Math.random()*0.43).toFixed(2));
+    flake.style.setProperty('--snow-duration',(10+Math.random()*16)+'s');
+    flake.style.setProperty('--snow-delay',(-Math.random()*25)+'s');
+    flake.style.setProperty('--snow-drift',(35+Math.random()*110)+'px');
+    layer.append(flake);
+  }
+}
+createSnowfall();
+
 const profileCache = new Map();
 
 /* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
@@ -463,6 +556,7 @@ async function imageFileToDataUrl(file) {
 
 function openProfileSettings() {
   if (!profileSettings) return;
+  refreshAdventCosmetics();
   const customProfileBg = typeof myProfile.background === 'string' && myProfile.background.startsWith('data:image/');
   profileBackground.value = customProfileBg ? 'custom' : (myProfile.background || 'midnight');
   selectedProfileBackground = customProfileBg ? myProfile.background : '';
@@ -1562,6 +1656,15 @@ socket.on('chat-history', ({ peer, messages }) => {
 socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
 socket.on('friend-profile-updated', ({ nickname, profile }) => { if (!nickname || !profile) return; profileCache.set(nickname, profile); if (workspaceMode === 'dm' && activeFriend === nickname) renderWorkspaceMessages(); });
 socket.on('profile-updated', profile => { if (!profile) return; myProfile = profile; profileCache.set(me, profile); applyProfileAppearance(); renderWorkspaceMessages(); toast('Оформление профиля сохранено'); });
+socket.on('advent-claimed', ({day,reward,profile}) => {
+  if(profile)myProfile=profile;
+  profileCache.set(me,myProfile);
+  applyProfileAppearance();
+  renderAdventCalendar();
+  refreshAdventCosmetics();
+  if(reward)toast('Подарок получен: '+reward.title+'! Он появился в настройках профиля.');
+});
+socket.on('advent-claim-error', message => { if(adventStatus)adventStatus.textContent=message||'Не удалось получить подарок.';renderAdventCalendar(); });
 socket.on('group-created', ({group}) => { if(group){groups=[...groups.filter(g=>g.id!==group.id),group];openGroup(group.id);} });
 socket.on('group-chat-history', ({groupId,channelId,messages}) => {
   if(workspaceMode!=='group'||activeGroupId!==groupId||activeChannelId!==channelId)return;
@@ -1782,6 +1885,7 @@ socket.on('registered', ({ nickname, friends: list, profile, callRestored }) => 
   profileCache.clear();
   for (const friend of friends) if (friend.profile) profileCache.set(friend.name, friend.profile);
   myProfile = profile || myProfile;
+  refreshAdventCosmetics();
   profileCache.set(me, myProfile);
   applyProfileAppearance();
   workspaceMe.textContent = me;
@@ -2179,6 +2283,9 @@ if ($('call-stage-slot') && $('call-controls-slot')) {
   if (stage) $('call-stage-slot').append(stage);
   if (controls) $('call-controls-slot').append(controls);
 }
+$('advent-open')?.addEventListener('click',openAdventCalendar);
+$('advent-close')?.addEventListener('click',closeAdventCalendar);
+adventModal?.addEventListener('click',event=>{if(event.target===adventModal)closeAdventCalendar();});
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
 profileSettings?.addEventListener('click', event => { if (event.target === profileSettings) closeProfileSettings(); });
