@@ -2327,7 +2327,9 @@ notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 profileSettingsOpen?.addEventListener('click', openProfileSettings);
 profileCardOpen?.addEventListener('click', openProfileSettings);
 activeCallBanner?.addEventListener('click', () => {
-  if (!call.active && !groupVoice) return;
+  // Во время исходящего вызова тоже открываем экран звонка,
+  // чтобы пользователь мог отменить вызов, пока друг не ответил.
+  if (!call.active && !pendingOutgoing && !groupVoice) return;
   callDrawer.hidden = !callDrawer.hidden;
 });
 callDrawerHome?.addEventListener('click', () => {
