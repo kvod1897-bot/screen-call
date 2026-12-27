@@ -486,3 +486,12 @@ button:active:not(:disabled){transform:scale(.97)}
 .friend-request-row>small{opacity:.7}
 .friend-request-actions{display:flex;gap:6px;flex-shrink:0}
 @media(max-width:520px){.friend-center-add{flex-direction:column}.friend-request-row{align-items:flex-start;flex-direction:column}.friend-request-actions{width:100%}.friend-request-actions button{flex:1}}
+
+
+/* Sidebar order: friends/channels above, profile and Advent at the bottom */
+.channel-bottom{flex-direction:column;align-items:stretch;gap:9px;padding:12px;border-top:1px solid #303543}
+.profile-card-open{width:100%;min-width:0}
+.profile-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}
+.profile-actions #profile-settings-open{flex:1}
+.channel-bottom .advent-nav-button{width:100%;flex:none;margin:0}
+@media(max-width:700px){.channel-bottom{flex-direction:column;align-items:stretch}}
