@@ -540,3 +540,51 @@ button:active:not(:disabled){transform:scale(.97)}
   to{height:clamp(15px,2.5vh,27px);opacity:.9}
 }
 @media(prefers-reduced-motion:reduce){#snowfall::after{animation:none;height:clamp(12px,2vh,22px)}}
+
+
+/* Более естественные маленькие снежные сугробы с рыхлой фактурой */
+#snowfall::after{
+  content:"";
+  position:absolute;
+  z-index:2;
+  left:-2%;
+  right:-2%;
+  bottom:-9px;
+  height:clamp(24px,4.2vh,43px);
+  pointer-events:none;
+  opacity:.94;
+  background:
+    radial-gradient(ellipse 7% 48% at 3% 100%,#eaf6ff 0 62%,transparent 100%),
+    radial-gradient(ellipse 11% 72% at 13% 100%,#f5fbff 0 58%,transparent 100%),
+    radial-gradient(ellipse 8% 44% at 23% 100%,#dcecf9 0 60%,transparent 100%),
+    radial-gradient(ellipse 13% 78% at 34% 100%,#f4faff 0 59%,transparent 100%),
+    radial-gradient(ellipse 9% 53% at 45% 100%,#e5f2fc 0 62%,transparent 100%),
+    radial-gradient(ellipse 12% 70% at 57% 100%,#f8fcff 0 60%,transparent 100%),
+    radial-gradient(ellipse 8% 46% at 68% 100%,#deeffb 0 60%,transparent 100%),
+    radial-gradient(ellipse 14% 78% at 80% 100%,#f4faff 0 58%,transparent 100%),
+    radial-gradient(ellipse 10% 55% at 92% 100%,#e5f2fc 0 62%,transparent 100%),
+    linear-gradient(to top,rgba(215,234,249,.7),rgba(215,234,249,0) 78%);
+  filter:drop-shadow(0 -3px 5px rgba(190,222,247,.22));
+  animation:soft-snowdrifts 16s ease-in-out infinite alternate;
+}
+#snowfall::before{
+  content:"";
+  position:absolute;
+  z-index:3;
+  left:0;
+  right:0;
+  bottom:0;
+  height:clamp(9px,1.8vh,18px);
+  pointer-events:none;
+  opacity:.52;
+  background:
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.8px) 7px 3px/19px 13px,
+    radial-gradient(circle,rgba(173,211,239,.8) 0 .8px,transparent 1.7px) 2px 6px/13px 11px,
+    linear-gradient(to top,rgba(255,255,255,.3),transparent);
+  mask-image:linear-gradient(to top,#000,transparent 95%);
+}
+@keyframes soft-snowdrifts{
+  0%{transform:translateY(2px);opacity:.84}
+  100%{transform:translateY(-1px);opacity:.98}
+}
+@media(prefers-reduced-motion:reduce){#snowfall::after{animation:none}}
