@@ -453,6 +453,7 @@ function renderChatMessages() {
 
 function openChat(friendName) {
   openWorkspace();
+  workspace.classList.add('mobile-chat-open');
   workspaceMode = 'dm'; activeFriend = friendName; selectedChat = friendName;
   if (dmCallBtn) dmCallBtn.hidden = false;
   if(groupPhotoBtn)groupPhotoBtn.hidden=true;if(channelPhotoBtn)channelPhotoBtn.hidden=true;
@@ -688,6 +689,7 @@ function openGroup(groupId) {
 }
 
 function openGroupChannel(groupId,channelId) {
+  workspace.classList.add('mobile-chat-open');
   const group=groups.find(g=>g.id===groupId),channel=group?.channels.find(c=>c.id===channelId&&c.type==='text');
   if(!channel)return;
   workspaceMode='group';activeGroupId=groupId;activeChannelId=channelId;activeFriend=null;
@@ -2355,7 +2357,9 @@ profileSettingsForm?.addEventListener('submit', event => {
 openWorkspaceBtn.addEventListener('click',openWorkspace);
 dmCallBtn?.addEventListener('click',()=>{ if(activeFriend) startCall(activeFriend); });
 workspaceClose.addEventListener('click',closeWorkspace);
+$('mobile-chat-back')?.addEventListener('click',()=>workspace.classList.remove('mobile-chat-open'));
 dmHomeBtn.addEventListener('click',()=>{
+  workspace.classList.remove('mobile-chat-open');
   workspaceMode='dm';activeGroupId=null;activeChannelId=null;activeFriend=null;
   if (dmCallBtn) dmCallBtn.hidden = true;
   workspaceTitle.textContent='Личные сообщения';workspaceChannelTitle.textContent='Выбери друга';
