@@ -704,6 +704,12 @@ function applyDatabase(raw) {
       const friend = cleanNick(f);
       if (friend) u.friends.add(friend);
     }
+    for (const f of Array.isArray(v.friendRequestsIn) ? v.friendRequestsIn : []) {
+      const name = cleanNick(f); if (name) u.friendRequestsIn.add(name);
+    }
+    for (const f of Array.isArray(v.friendRequestsOut) ? v.friendRequestsOut : []) {
+      const name = cleanNick(f); if (name) u.friendRequestsOut.add(name);
+    }
   }
   for (const [id, report] of Object.entries(raw._reports || {})) if (report && typeof report === 'object') reports.set(id, report);
   if (Array.isArray(raw._adminAudit)) adminAudit.push(...raw._adminAudit.slice(-500));
