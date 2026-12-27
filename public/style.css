@@ -495,3 +495,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .profile-actions #profile-settings-open{flex:1}
 .channel-bottom .advent-nav-button{width:100%;flex:none;margin:0}
 @media(max-width:700px){.channel-bottom{flex-direction:column;align-items:stretch}}
+
+
+/* Sidebar layout fix: friend/channel list fills the upper area; profile tools stay at the bottom */
+.channel-sidebar{display:flex;flex-direction:column;min-height:0}
+.channel-top{flex:0 0 62px;min-height:62px}
+.channel-list{flex:1 1 auto;min-height:0;overflow-y:auto}
+.channel-bottom{flex:0 0 auto;margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:9px}
+.channel-bottom .profile-card-open,.channel-bottom .profile-actions,.channel-bottom .advent-nav-button{width:100%}
+.channel-bottom .profile-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.channel-bottom .advent-nav-button{margin:0}
+@media(max-width:620px){.channel-bottom{margin:5px;padding:8px}.channel-bottom .profile-actions{gap:4px}}
