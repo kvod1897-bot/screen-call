@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:," />
   <title>Экран · звонок с другом</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261227-1" />
 </head>
 <body>
+  <div id="snowfall" class="snowfall" aria-hidden="true"></div>
   <header class="topbar">
     <div class="brand"><span class="dot"></span> экран · звонок</div>
     <div class="who">
@@ -97,6 +98,7 @@
     <aside class="channel-sidebar">
       <div class="channel-top"><strong id="workspace-title">Сообщения</strong><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
       <div id="channel-list" class="channel-list"></div>
+      <button id="advent-open" class="advent-nav-button" type="button"><span class="advent-nav-art">🎄</span><span><strong>Новогодний календарь</strong><small>Подарки до 10 января</small></span><span class="advent-nav-sparkle">✦</span></button>
       <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Текст</button><button id="create-voice-channel" class="mini ghost" type="button" hidden>＋ Голос</button></div></div>
     </aside>
     <section class="workspace-main">
@@ -177,6 +179,19 @@
     </form>
   </div>
 
+  <div id="advent-modal" class="overlay advent-overlay" hidden>
+    <section class="card advent-card" role="dialog" aria-modal="true" aria-labelledby="advent-title">
+      <div class="advent-heading">
+        <div><p class="advent-kicker">ЗИМНЕЕ СОБЫТИЕ · 2026–2027</p><h1 id="advent-title">Новогодний адвент-календарь</h1><p class="advent-description">Каждый день открывается только один новый подарок. Забирай эксклюзивы и украшай профиль!</p></div>
+        <button id="advent-close" class="ghost mini" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="advent-hero"><span class="advent-hero-tree">🎄</span><span class="advent-hero-snow">❄</span><div><strong>15 дней подарков</strong><small>С 27 декабря по 10 января</small></div><span class="advent-hero-gift">🎁</span></div>
+      <div id="advent-grid" class="advent-grid"></div>
+      <p id="advent-status" class="advent-status" aria-live="polite"></p>
+      <div class="advent-footer"><span>❄ Подарки остаются у тебя навсегда</span><span>Screen Call · Winter Event</span></div>
+    </section>
+  </div>
+
   <div id="action-dialog" class="overlay" hidden>
     <form id="action-dialog-form" class="card action-dialog-card">
       <h1 id="action-dialog-title">Введите данные</h1>
@@ -203,6 +218,6 @@
     }
   </script>
   <script type="module" src="firebase-auth.js?v=20261212-6"></script>
-  <script src="app.js?v=20261212-9"></script>
+  <script src="app.js?v=20261227-1"></script>
 </body>
 </html>
