@@ -634,9 +634,31 @@ const cleanNick = (s) =>
     .replace(/[^\p{L}\p{N}_-]/gu, '')
     .slice(0, MAX_NICK);
 
-const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾','🚀','🎮','🌙','⭐','🔥']);
-const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light']);
-const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow','diamond','orbit','flame','discord']);
+const ADVENT_REWARDS = [
+  { id: 'winter_avatar_santa', type: 'avatar', value: '🎅', title: 'Санта' },
+  { id: 'winter_bg_snow', type: 'background', value: 'winter_snow', title: 'Снежное сияние' },
+  { id: 'winter_frame_ice', type: 'frame', value: 'winter_ice', title: 'Ледяная рамка' },
+  { id: 'winter_avatar_deer', type: 'avatar', value: '🦌', title: 'Северный олень' },
+  { id: 'winter_bg_aurora', type: 'background', value: 'winter_aurora', title: 'Северное сияние' },
+  { id: 'winter_frame_snow', type: 'frame', value: 'winter_snow', title: 'Снежная рамка' },
+  { id: 'winter_avatar_snowman', type: 'avatar', value: '☃️', title: 'Снеговик' },
+  { id: 'winter_bg_night', type: 'background', value: 'winter_night', title: 'Новогодняя ночь' },
+  { id: 'winter_frame_crystal', type: 'frame', value: 'winter_crystal', title: 'Кристальная рамка' },
+  { id: 'winter_avatar_tree', type: 'avatar', value: '🎄', title: 'Ёлочка' },
+  { id: 'winter_bg_gold', type: 'background', value: 'winter_gold', title: 'Золотой праздник' },
+  { id: 'winter_frame_candy', type: 'frame', value: 'winter_candy', title: 'Карамельная рамка' },
+  { id: 'winter_avatar_penguin', type: 'avatar', value: '🐧', title: 'Пингвин' },
+  { id: 'winter_bg_frost', type: 'background', value: 'winter_frost', title: 'Морозный узор' },
+  { id: 'winter_frame_crown', type: 'frame', value: 'winter_crown', title: 'Корона Нового года' }
+];
+const ADVENT_START = '2026-12-27';
+const ADVENT_END = '2027-01-10';
+function adventTodayKey() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾','🚀','🎮','🌙','⭐','🔥','🎅','🦌','☃️','🎄','🐧']);
+const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light','winter_snow','winter_aurora','winter_night','winter_gold','winter_frost']);
+const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow','diamond','orbit','flame','discord','winter_ice','winter_snow','winter_crystal','winter_candy','winter_crown']);
 const PROFILE_IMAGE_RE = /^data:image\/(png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
 function cleanProfileImage(value, maxLength = 230000) {
   return typeof value === 'string' && value.length <= maxLength && PROFILE_IMAGE_RE.test(value) ? value : '';
@@ -651,7 +673,9 @@ function sanitizeProfile(value = {}) {
     frame: PROFILE_FRAMES.has(value.frame) ? value.frame : 'none',
     bubbles: value.bubbles === 'light' ? 'light' : 'dark',
     appTheme: value.appTheme === 'light' ? 'light' : 'dark',
-    appBackground
+    appBackground,
+    adventClaims: Array.isArray(value.adventClaims) ? [...new Set(value.adventClaims.filter(x => /^2026-12-(2[7-9]|3[01])$|^2027-01-(0[1-9]|10)$/.test(x)))].slice(0, 15) : [],
+    adventUnlocked: Array.isArray(value.adventUnlocked) ? [...new Set(value.adventUnlocked.filter(x => ADVENT_REWARDS.some(reward => reward.id === x)))].slice(0, 15) : []
   };
 }
 
@@ -1014,9 +1038,41 @@ io.on('connection', (socket) => {
     const nick = socket.data.nickname;
     if (!nick) return;
     const user = registry.get(nick);
-    user.profile = sanitizeProfile(rawProfile);
+    const incoming = sanitizeProfile(rawProfile);
+    incoming.adventClaims = user.profile.adventClaims || [];
+    incoming.adventUnlocked = user.profile.adventUnlocked || [];
+    user.profile = incoming;
     save();
     socket.emit('profile-updated', user.profile);
+    const recipients = new Set(user.friends);
+    for (const group of groups.values()) if (group.members.includes(nick)) for (const member of group.members) if (member !== nick) recipients.add(member);
+    for (const member of recipients) {
+      const target = registry.get(member)?.socketId;
+      if (target) io.to(target).emit('friend-profile-updated', { nickname: nick, profile: user.profile });
+    }
+  });
+
+  socket.on('advent-claim', requestedDay => {
+    const nick = socket.data.nickname;
+    if (!nick) return;
+    const today = adventTodayKey();
+    if (today < ADVENT_START || today > ADVENT_END) return socket.emit('advent-claim-error', 'Новогодний календарь уже закрыт.');
+    const start = new Date(ADVENT_START + 'T12:00:00Z');
+    const current = new Date(today + 'T12:00:00Z');
+    const day = Math.floor((current - start) / 86400000) + 1;
+    if (Number(requestedDay) !== day || day < 1 || day > ADVENT_REWARDS.length) {
+      return socket.emit('advent-claim-error', 'Эту ячейку можно открыть только в свой день.');
+    }
+    const reward = ADVENT_REWARDS[day - 1];
+    const user = registry.get(nick);
+    const claims = new Set(user.profile.adventClaims || []);
+    const unlocked = new Set(user.profile.adventUnlocked || []);
+    if (claims.has(today) || unlocked.has(reward.id)) return socket.emit('advent-claim-error', 'Подарок за сегодня уже получен.');
+    claims.add(today);
+    unlocked.add(reward.id);
+    user.profile = sanitizeProfile({ ...user.profile, adventClaims: [...claims], adventUnlocked: [...unlocked] });
+    save();
+    socket.emit('advent-claimed', { day, reward, profile: user.profile });
     const recipients = new Set(user.friends);
     for (const group of groups.values()) if (group.members.includes(nick)) for (const member of group.members) if (member !== nick) recipients.add(member);
     for (const member of recipients) {
