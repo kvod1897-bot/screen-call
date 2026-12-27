@@ -588,3 +588,13 @@ button:active:not(:disabled){transform:scale(.97)}
   100%{transform:translateY(-1px);opacity:.98}
 }
 @media(prefers-reduced-motion:reduce){#snowfall::after{animation:none}}
+
+/* Group and channel deletion controls */
+.channel-row{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
+.channel-row>.channel-item{flex:1;min-width:0}
+.channel-delete-btn{flex:0 0 28px;width:28px;height:30px;border:0;border-radius:8px;background:transparent;color:#8995a9;font-size:19px;line-height:1;cursor:pointer;opacity:.72}
+.channel-delete-btn:hover{background:rgba(220,75,85,.16);color:#ff858d;opacity:1}
+.channel-top-actions{display:flex;align-items:center;gap:5px}
+.delete-group-btn{color:#ff858d}
+.delete-group-btn:hover{background:rgba(220,75,85,.16);color:#ff6b78}
+body[data-theme="light"] .channel-delete-btn{color:#68758a}
