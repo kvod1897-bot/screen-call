@@ -74,6 +74,7 @@ const channelPhotoBtn = $('channel-photo-btn');
 const createGroupBtn = $('create-group');
 const createChannelBtn = $('create-channel');
 const inviteGroupBtn = $('invite-group');
+const deleteGroupBtn = $('delete-group');
 const leaveGroupCallBtn = $('leave-group-call');
 const groupMicBtn = $('group-mic-btn');
 const dmHomeBtn = $('dm-home');
@@ -663,18 +664,24 @@ function renderWorkspaceNav() {
     workspaceTitle.textContent=group.name;
     const th=document.createElement('div');th.className='channel-section';th.textContent='ТЕКСТОВЫЕ КАНАЛЫ';channelListEl.append(th);
     for(const ch of group.channels.filter(x=>x.type==='text')){
+      const row=document.createElement('div');row.className='channel-row';
       const b=document.createElement('button');b.className='channel-item'+(activeChannelId===ch.id?' active':'');
       const icon=document.createElement('span');icon.className='channel-symbol';icon.textContent='#';
       if(ch.avatar){icon.textContent='';const im=document.createElement('img');im.className='channel-photo';getAttachmentUrl(ch.avatar).then(url=>im.src=url).catch(()=>{});icon.append(im);}
       const label=document.createElement('span');label.textContent=ch.name;b.append(icon,label);
-      b.onclick=()=>openGroupChannel(group.id,ch.id);channelListEl.append(b);
+      b.onclick=()=>openGroupChannel(group.id,ch.id);row.append(b);
+      if(group.owner===me){const del=document.createElement('button');del.type='button';del.className='channel-delete-btn';del.textContent='×';del.title='Удалить текстовый канал';del.setAttribute('aria-label','Удалить текстовый канал '+ch.name);del.onclick=()=>{if(confirm('Удалить текстовый канал «'+ch.name+'» вместе с его сообщениями?'))socket.emit('group-channel-delete',{groupId:group.id,channelId:ch.id});};row.append(del);}
+      channelListEl.append(row);
     }
     const vh=document.createElement('div');vh.className='channel-section';vh.textContent='ГОЛОСОВЫЕ КАНАЛЫ';channelListEl.append(vh);
     for(const ch of group.channels.filter(x=>x.type==='voice')){
+      const row=document.createElement('div');row.className='channel-row';
       const b=document.createElement('button');b.className='channel-item'+(groupVoice?.channelId===ch.id?' active':'');
       const icon=document.createElement('span');icon.className='channel-symbol';icon.textContent='♫';
       const label=document.createElement('span');label.textContent=ch.name;b.append(icon,label);
-      b.onclick=()=>joinGroupVoice(group.id,ch.id);channelListEl.append(b);
+      b.onclick=()=>joinGroupVoice(group.id,ch.id);row.append(b);
+      if(group.owner===me){const del=document.createElement('button');del.type='button';del.className='channel-delete-btn';del.textContent='×';del.title='Удалить голосовой канал';del.setAttribute('aria-label','Удалить голосовой канал '+ch.name);del.onclick=()=>{if(confirm('Удалить голосовой канал «'+ch.name+'»? Все участники будут отключены.'))socket.emit('group-channel-delete',{groupId:group.id,channelId:ch.id});};row.append(del);}
+      channelListEl.append(row);
     }
   }
   if(groupPhotoBtn)groupPhotoBtn.hidden=!(group&&group.owner===me);
@@ -682,6 +689,7 @@ function renderWorkspaceNav() {
   createChannelBtn.hidden=!(group&&group.owner===me);
   if (createVoiceChannelBtn) createVoiceChannelBtn.hidden=!(group&&group.owner===me);
   inviteGroupBtn.hidden=!(group&&group.owner===me);
+  if(deleteGroupBtn)deleteGroupBtn.hidden=!(group&&group.owner===me);
   leaveGroupCallBtn.hidden=!groupVoice;
   groupMicBtn.hidden=!groupVoice;
 }
@@ -1680,6 +1688,24 @@ socket.on('advent-claimed', ({day,reward,profile}) => {
 });
 socket.on('advent-claim-error', message => { if(adventStatus)adventStatus.textContent=message||'Не удалось получить подарок.';renderAdventCalendar(); });
 socket.on('group-created', ({group}) => { if(group){groups=[...groups.filter(g=>g.id!==group.id),group];openGroup(group.id);} });
+socket.on('group-channel-deleted', ({groupId,channelId,group}) => {
+  if(group)groups=groups.map(g=>g.id===groupId?group:g);
+  if(groupVoice?.groupId===groupId&&groupVoice.channelId===channelId)leaveGroupVoice();
+  if(activeGroupId===groupId&&activeChannelId===channelId){
+    const nextText=group?.channels?.find(ch=>ch.type==='text');
+    if(nextText)openGroupChannel(groupId,nextText.id);
+    else {activeChannelId=null;workspaceMessagesData=[];workspaceMessages.replaceChildren();workspaceChatForm.hidden=true;workspaceChannelTitle.textContent=group?.name||'Группа';workspaceSubtitle.textContent='Нет текстовых каналов';}
+  }
+  renderWorkspaceNav();
+  toast('Канал удалён');
+});
+socket.on('group-deleted', ({groupId,groupName}) => {
+  groups=groups.filter(g=>g.id!==groupId);
+  if(groupVoice?.groupId===groupId)leaveGroupVoice();
+  if(activeGroupId===groupId)dmHomeBtn.click();
+  renderWorkspaceNav();
+  toast('Группа «'+(groupName||'')+'» удалена');
+});
 socket.on('group-chat-history', ({groupId,channelId,messages}) => {
   if(workspaceMode!=='group'||activeGroupId!==groupId||activeChannelId!==channelId)return;
   workspaceMessagesData=Array.isArray(messages)?messages:[];renderWorkspaceMessages();
@@ -1700,6 +1726,9 @@ socket.on('group-voice-peer-joined', ({id,nickname}) => {
   if(groupCallCount&&groupVoice)groupCallCount.textContent=`${groupVoicePeers.size+1} участн.`;
 });
 socket.on('group-voice-peer-left', ({peerId}) => groupVoiceClosePeer(peerId));
+socket.on('group-voice-force-left', ({groupId,channelId}) => {
+  if(groupVoice?.groupId===groupId&&groupVoice.channelId===channelId)leaveGroupVoice();
+});
 socket.on('group-voice-signal', ({from,data}) => handleGroupVoiceSignal(from,data));
 
 socket.on('chat-message', (message) => {
@@ -2430,6 +2459,11 @@ createGroupBtn.addEventListener('click', () => {
     submitText: 'Создать группу',
     onSubmit: (name) => socket.emit('group-create', { name })
   });
+});
+deleteGroupBtn?.addEventListener('click', () => {
+  const group=groups.find(g=>g.id===activeGroupId);
+  if(!group||group.owner!==me)return;
+  if(confirm('Удалить группу «'+group.name+'» целиком? Все её текстовые и голосовые каналы и сообщения будут удалены у всех участников.'))socket.emit('group-delete',{groupId:group.id});
 });
 inviteGroupBtn.addEventListener('click', () => {
   if (!activeGroupId) return;
