@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:," />
+  <link rel="icon" type="image/webp" href="/screencall-icon.webp?v=1" />
   <title>Экран · звонок с другом</title>
   <link rel="stylesheet" href="style.css?v=20261227-7" />
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
   <header class="topbar">
-    <div class="brand"><span class="dot"></span> экран · звонок</div>
+    <div class="brand"><img class="brand-mark" src="/screencall-icon.webp" alt="" /> экран · звонок</div>
     <div class="who">
       <span id="me-name">—</span>
       <div id="status" class="status">не подключено</div>
@@ -114,6 +114,7 @@
 
   <div id="overlay" class="overlay">
     <form id="login-form" class="card">
+      <img class="auth-brand-image" src="/screencall-icon.webp" alt="Screen Call" />
       <h1 id="auth-title">Вход в Screen Call</h1>
       <div class="auth-tabs">
         <button id="auth-login-tab" class="primary" type="button">Войти</button>
