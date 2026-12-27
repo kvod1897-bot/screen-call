@@ -331,6 +331,25 @@ button:active:not(:disabled){transform:scale(.97)}
 @keyframes messageIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:850px){.chat-workspace{grid-template-columns:56px 190px minmax(0,1fr);padding:7px;gap:7px}.call-drawer{inset:76px 12px 12px 255px}.profile-settings-card{left:12px;top:10vh;max-height:80vh}}
 @media(max-width:620px){.chat-workspace{grid-template-columns:48px minmax(100px,34vw) minmax(0,1fr);padding:5px;gap:5px}.server-rail{padding:8px 3px}.rail-button{width:38px;height:38px}.channel-bottom{margin:5px;padding:6px}.profile-card-text small,.profile-card-more{display:none}.profile-actions button{font-size:10px;padding:6px 4px}.workspace-header{padding:8px 12px}.workspace-chat-form{padding:8px}.call-drawer{inset:70px 8px 8px 8px}.call-banner-hint{display:none}.profile-settings-card{left:8px;top:8vh;width:min(520px,calc(100vw - 16px))}}
+/* Мобильный режим переписки: чат занимает весь экран */
+.mobile-chat-back{display:none}
+@media(max-width:620px){
+  .chat-workspace:not(.mobile-chat-open){grid-template-columns:48px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .chat-workspace:not(.mobile-chat-open) .workspace-main{display:none}
+  .chat-workspace.mobile-chat-open{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0;gap:0;border-radius:0}
+  .chat-workspace.mobile-chat-open .server-rail,
+  .chat-workspace.mobile-chat-open .channel-sidebar{display:none}
+  .chat-workspace.mobile-chat-open .workspace-main{display:flex;grid-column:1;grid-row:1;width:100%;height:100%;min-width:0;border:0;border-radius:0}
+  .chat-workspace.mobile-chat-open .workspace-header{min-height:58px;padding:8px 10px;gap:8px}
+  .chat-workspace.mobile-chat-open .mobile-chat-back{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;font-size:23px;border-radius:11px}
+  .chat-workspace.mobile-chat-open .workspace-header>div:first-of-type{min-width:0;flex:1}
+  .chat-workspace.mobile-chat-open .workspace-header strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .chat-workspace.mobile-chat-open .workspace-messages{padding:14px 10px;overscroll-behavior:contain}
+  .chat-workspace.mobile-chat-open .workspace-chat-form{padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .chat-workspace.mobile-chat-open .workspace-chat-form input{min-height:42px;padding:10px}
+  .chat-workspace.mobile-chat-open .workspace-chat-form button{padding:9px 10px}
+}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 
