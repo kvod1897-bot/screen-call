@@ -146,6 +146,9 @@ function renderAdventCalendar() {
     const button=document.createElement('button');
     button.type='button';
     button.className='advent-day'+(isToday?' today':'')+(claimed?' claimed':'');
+    const rewardType=reward.type==='avatar'?'Эксклюзивный аватар':reward.type==='background'?'Эксклюзивный фон профиля':'Эксклюзивная рамка профиля';
+    button.dataset.tooltip=rewardType+': '+reward.title;
+    button.title=rewardType+': '+reward.title;
     button.disabled=!isToday||claimed;
     const lock=document.createElement('span');lock.className='advent-lock';lock.textContent=claimed?'✓':future?'🔒':expired?'·':'✦';
     const dateLabel=document.createElement('span');dateLabel.className='advent-date';dateLabel.textContent=date.toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
