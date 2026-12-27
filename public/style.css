@@ -598,3 +598,10 @@ button:active:not(:disabled){transform:scale(.97)}
 .delete-group-btn{color:#ff858d}
 .delete-group-btn:hover{background:rgba(220,75,85,.16);color:#ff6b78}
 body[data-theme="light"] .channel-delete-btn{color:#68758a}
+
+/* Friend requests shortcut beside profile settings */
+.profile-actions .friend-center-open-btn{position:relative;flex:0 0 42px;min-width:42px;height:36px;padding:0 8px;font-size:21px;line-height:1;border-radius:10px}
+.friend-center-open-btn:hover{border-color:rgba(110,160,255,.55);color:#9fc3ff}
+.friend-center-badge{position:absolute;top:-6px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#e05260;color:#fff;font-size:10px;font-weight:800;line-height:1;border:2px solid #20232d}
+.friend-center-badge[hidden]{display:none}
+@media(max-width:620px){.profile-actions .friend-center-open-btn{flex:0 0 36px;min-width:36px;height:32px;font-size:19px}}
