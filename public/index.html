@@ -96,7 +96,7 @@
       <button id="create-group" class="rail-button add-server" type="button" title="Создать группу">＋</button>
     </aside>
     <aside class="channel-sidebar">
-      <div class="channel-top"><strong id="workspace-title">Сообщения</strong><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
+      <div class="channel-top"><strong id="workspace-title">Сообщения</strong><div class="channel-top-actions"><button id="friend-center-open" class="friend-center-open" type="button" aria-label="Заявки и добавление друзей" title="Друзья">＋</button><button id="invite-group" class="mini ghost" type="button" hidden>＋</button></div>
       <div id="channel-list" class="channel-list"></div>
       <button id="advent-open" class="advent-nav-button" type="button"><span class="advent-nav-art">🎄</span><span><strong>Новогодний календарь</strong><small>Подарки до 10 января</small></span><span class="advent-nav-sparkle">✦</span></button>
       <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Текст</button><button id="create-voice-channel" class="mini ghost" type="button" hidden>＋ Голос</button></div></div>
@@ -178,6 +178,15 @@
       <p class="hint">Настройки сохраняются в аккаунте и применяются на других устройствах.</p>
       <div class="row profile-settings-buttons"><button id="profile-settings-cancel" class="ghost" type="button">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
     </form>
+  </div>
+
+  <div id="friend-center-modal" class="overlay" hidden>
+    <section class="card friend-center-card" role="dialog" aria-modal="true" aria-labelledby="friend-center-title">
+      <div class="profile-settings-heading"><h1 id="friend-center-title">Друзья</h1><button id="friend-center-close" class="ghost mini" type="button" aria-label="Закрыть">✕</button></div>
+      <form id="friend-center-form" class="friend-center-add"><input id="friend-center-input" maxlength="20" placeholder="Введи ник пользователя" autocomplete="off" spellcheck="false"><button class="primary" type="submit">Отправить заявку</button></form>
+      <section class="friend-center-section"><h3>Входящие заявки <span id="friend-in-count">0</span></h3><div id="friend-incoming-list" class="friend-request-list"><p class="hint">Пока заявок нет.</p></div></section>
+      <section class="friend-center-section"><h3>Отправленные</h3><div id="friend-outgoing-list" class="friend-request-list"><p class="hint">Ты пока никому не отправлял заявку.</p></div></section>
+    </section>
   </div>
 
   <div id="advent-modal" class="overlay advent-overlay" hidden>
