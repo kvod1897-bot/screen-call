@@ -100,6 +100,15 @@ const profilePreview = $('profile-preview');
 const profilePreviewAvatar = $('profile-preview-avatar');
 let myProfile = { avatar: '🙂', background: 'midnight', frame: 'none', bubbles: 'dark', appTheme: 'dark', appBackground: '' };
 
+const friendCenterModal = $('friend-center-modal');
+const friendCenterOpen = $('friend-center-open');
+const friendCenterClose = $('friend-center-close');
+const friendCenterForm = $('friend-center-form');
+const friendCenterInput = $('friend-center-input');
+const friendIncomingList = $('friend-incoming-list');
+const friendOutgoingList = $('friend-outgoing-list');
+const friendInCount = $('friend-in-count');
+let friendRequests = { incoming: [], outgoing: [] };
 const adventModal = $('advent-modal');
 const adventGrid = $('advent-grid');
 const adventStatus = $('advent-status');
@@ -1874,7 +1883,7 @@ function refresh() {
   renderWorkspaceNav();
 }
 
-socket.on('registered', ({ nickname, friends: list, profile, callRestored }) => {
+socket.on('registered', ({ nickname, friends: list, profile, callRestored, friendRequests: requests }) => {
   if (call.active && !callRestored) {
     localEnd('Не удалось восстановить звонок');
   }
@@ -1887,6 +1896,7 @@ socket.on('registered', ({ nickname, friends: list, profile, callRestored }) => 
   meInput.value = me;
 
   friends = list;
+  if (requests) { friendRequests = requests; renderFriendCenter(); }
   profileCache.clear();
   for (const friend of friends) if (friend.profile) profileCache.set(friend.name, friend.profile);
   myProfile = profile || myProfile;
@@ -1912,6 +1922,48 @@ socket.on('register-error', (msg) => {
     $('nick-field').hidden = false;
   }
   overlay.hidden = false;
+});
+
+socket.on('friend-requests', requests => {
+  friendRequests = requests || { incoming: [], outgoing: [] };
+  renderFriendCenter();
+});
+
+function renderFriendCenter() {
+  if (!friendIncomingList || !friendOutgoingList) return;
+  const incoming = friendRequests.incoming || [];
+  const outgoing = friendRequests.outgoing || [];
+  friendInCount.textContent = String(incoming.length);
+  friendIncomingList.replaceChildren();
+  friendOutgoingList.replaceChildren();
+  if (!incoming.length) friendIncomingList.innerHTML = '<p class="hint">Пока заявок нет.</p>';
+  incoming.forEach(item => {
+    const row = document.createElement('div'); row.className = 'friend-request-row';
+    const name = document.createElement('strong'); name.textContent = item.name;
+    const actions = document.createElement('div'); actions.className = 'friend-request-actions';
+    const accept = document.createElement('button'); accept.type = 'button'; accept.className = 'primary mini'; accept.textContent = 'Принять';
+    accept.addEventListener('click', () => socket.emit('friend-request-accept', item.name));
+    const decline = document.createElement('button'); decline.type = 'button'; decline.className = 'ghost mini'; decline.textContent = 'Отклонить';
+    decline.addEventListener('click', () => socket.emit('friend-request-decline', item.name));
+    actions.append(accept, decline); row.append(name, actions); friendIncomingList.append(row);
+  });
+  if (!outgoing.length) friendOutgoingList.innerHTML = '<p class="hint">Ты пока никому не отправлял заявку.</p>';
+  outgoing.forEach(item => {
+    const row = document.createElement('div'); row.className = 'friend-request-row';
+    const name = document.createElement('strong'); name.textContent = item.name;
+    const status = document.createElement('small'); status.textContent = 'Ожидает ответа';
+    row.append(name, status); friendOutgoingList.append(row);
+  });
+}
+friendCenterOpen?.addEventListener('click', () => { renderFriendCenter(); friendCenterModal.hidden = false; friendCenterInput.focus(); });
+friendCenterClose?.addEventListener('click', () => { friendCenterModal.hidden = true; });
+friendCenterModal?.addEventListener('click', e => { if (e.target === friendCenterModal) friendCenterModal.hidden = true; });
+friendCenterForm?.addEventListener('submit', e => {
+  e.preventDefault();
+  const nick = cleanNick(friendCenterInput.value);
+  if (!nick) return;
+  socket.emit('add-friend', nick);
+  friendCenterInput.value = '';
 });
 
 socket.on('friends', (list) => {
