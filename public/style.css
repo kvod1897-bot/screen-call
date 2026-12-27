@@ -413,3 +413,42 @@ button:active:not(:disabled){transform:scale(.97)}
 .avatar-badge.frame-winter_crown{box-shadow:0 0 0 2px #ffe39a,0 0 0 5px #b98c42,0 0 16px #ffe6a3}
 @media(max-width:600px){.advent-overlay{padding:8px}.advent-card{padding:15px;max-height:calc(100vh - 16px)}.advent-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.advent-day{min-height:88px}.advent-footer{flex-direction:column;gap:4px}}
 @media(prefers-reduced-motion:reduce){.snowflake,.advent-nav-button:before{animation:none!important}.advent-day{transition:none}}
+
+
+/* Advent reward hover card */
+.advent-day{isolation:isolate}
+.advent-day[data-tooltip]:hover:after,.advent-day[data-tooltip]:focus-visible:after{
+  content:attr(data-tooltip);
+  position:absolute;
+  z-index:20;
+  left:50%;
+  bottom:calc(100% + 9px);
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:min(230px,75vw);
+  white-space:normal;
+  padding:9px 12px;
+  border:1px solid rgba(164,215,255,.5);
+  border-radius:10px;
+  color:#f3f9ff;
+  background:linear-gradient(145deg,#193c5b,#252344);
+  box-shadow:0 8px 25px rgba(0,0,0,.4),0 0 16px rgba(113,190,255,.13);
+  font-size:11px;
+  font-weight:700;
+  line-height:1.35;
+  text-align:center;
+  pointer-events:none;
+}
+.advent-day[data-tooltip]:hover:before,.advent-day[data-tooltip]:focus-visible:before{
+  content:"";
+  position:absolute;
+  z-index:21;
+  left:50%;
+  bottom:calc(100% + 3px);
+  transform:translateX(-50%) rotate(45deg);
+  width:9px;height:9px;
+  background:#193c5b;
+  border-right:1px solid rgba(164,215,255,.5);
+  border-bottom:1px solid rgba(164,215,255,.5);
+  pointer-events:none;
+}
