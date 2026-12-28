@@ -158,6 +158,11 @@ window.ScreenCallAuth = {
                 ? (() => { try { return JSON.stringify(error); } catch { return ''; } })()
                 : ''
             ].filter(Boolean).join(' — ');
+            const normalized = `${error?.message || ''} ${error?.error?.message || ''} ${error?.error || ''}`;
+            if (/MISSING_INSTANCEID_SERVICE/i.test(normalized)) {
+              finish(new Error('На телефоне не найден или отключён сервис Google Play Services. FCM push работает только при наличии Google Play Services. Обнови Google Play Services и Google Play Маркет, включи их и перезапусти телефон.'));
+              return;
+            }
             finish(new Error(details
               ? `Ошибка регистрации Android Push: ${details}`
               : 'Ошибка регистрации Android Push: Android/Google Play Services не вернули описание ошибки. Проверь обновления Google Play Services и подключение к интернету.'));
