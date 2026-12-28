@@ -648,3 +648,18 @@ img {
 .attachment-viewer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dbe8f8;font-size:13px}
 .attachment-viewer-download{flex:none}
 @media(max-width:620px){.attachment-viewer{padding:8px}.attachment-viewer-card{width:100%;max-height:calc(100dvh - 16px);padding:9px;border-radius:14px}.attachment-viewer-image{max-height:calc(100dvh - 105px)}.attachment-viewer-actions{gap:7px}.attachment-viewer-download{padding:10px 12px}}
+
+
+/* Новогодняя ёлка */
+.tree-nav-button{background:linear-gradient(115deg,rgba(24,92,55,.95),rgba(31,68,88,.95));border-color:rgba(105,220,150,.4)}
+.tree-overlay{z-index:9600;overflow:auto;padding:16px}.tree-card{width:min(900px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;background:radial-gradient(ellipse at 50% 0%,rgba(38,116,76,.25),transparent 55%),linear-gradient(145deg,#101d24,#101522);border:1px solid rgba(117,210,151,.36)}
+.tree-progress{display:flex;justify-content:space-between;gap:12px;margin:16px 0;padding:10px 13px;border-radius:12px;background:rgba(255,255,255,.05);color:#cdebd8;font-size:12px}
+.tree-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}.tree-stage{min-width:0;padding:12px;border:1px solid rgba(125,205,151,.2);border-radius:16px;background:radial-gradient(ellipse at 50% 30%,rgba(40,117,72,.25),transparent 65%),#0b1718}
+#tree-canvas{display:block;width:100%;max-height:min(58vh,560px);touch-action:none;cursor:crosshair}.tree-tip,.tree-footer{margin:8px 0 0;color:#a8c9b5;font-size:11px;line-height:1.5;text-align:center}
+.tree-inventory-panel{padding:12px;border:1px solid rgba(125,205,151,.2);border-radius:14px;background:rgba(255,255,255,.035)}.tree-inventory-panel>strong{display:block;margin-bottom:10px}.tree-inventory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.tree-item-choice{min-width:0;min-height:62px;display:grid;place-items:center;gap:2px;padding:5px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);color:#fff}.tree-item-choice span{font-size:23px}.tree-item-choice small{font-size:9px;opacity:.8}.tree-item-choice.selected{border-color:#ffe29b;background:rgba(255,214,119,.18)}.tree-item-choice.used{opacity:.3}
+body[data-tree-theme="on"] button.primary{background:var(--tree-accent)!important;border-color:var(--tree-accent)!important;color:#fff}
+body[data-tree-theme="on"] button:not(.primary):hover:not(:disabled),body[data-tree-theme="on"] .channel-item.active,body[data-tree-theme="on"] .dm-item.active{border-color:var(--tree-accent)!important}
+body[data-tree-theme="on"] .workspace-header,body[data-tree-theme="on"] .channel-sidebar,body[data-tree-theme="on"] .server-rail{border-color:var(--tree-accent-soft)}
+.profile-bg-winter_tree_hat{background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.85) 0 3%,transparent 35%),linear-gradient(145deg,#b51f37,#1b653e 48%,#102d48)!important;position:relative}.profile-bg-winter_tree_hat:after{content:"🎅";position:absolute;top:8px;right:12px;font-size:42px;filter:drop-shadow(0 3px 5px #0008)}
+@media(max-width:680px){.tree-layout{grid-template-columns:1fr}.tree-inventory{grid-template-columns:repeat(5,minmax(0,1fr))}.tree-progress{flex-direction:column}.tree-card{padding:14px}.tree-overlay{padding:8px}}
