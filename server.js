@@ -1056,6 +1056,20 @@ io.on('connection', (socket) => {
     notifyFriends(nick, true);
   });
 
+  socket.on('get-friend-profile', rawNickname => {
+    const requester = socket.data.nickname;
+    const targetNick = cleanNick(rawNickname);
+    if (!requester || !targetNick || targetNick === requester) return;
+    const requesterUser = registry.get(requester);
+    const targetUser = registry.get(targetNick);
+    if (!requesterUser?.friends.has(targetNick) || !targetUser?.friends.has(requester)) return;
+    const friendCards = [...targetUser.friends].map(name => {
+      const friendUser = registry.get(name);
+      return { name, profile: friendUser ? sanitizeProfile(friendUser.profile) : { avatar:'🙂', background:'midnight', frame:'none' } };
+    });
+    socket.emit('friend-profile-data', { nickname: targetNick, profile: sanitizeProfile(targetUser.profile), friends: friendCards });
+  });
+
   socket.on('profile-update', rawProfile => {
     const nick = socket.data.nickname;
     if (!nick) return;
