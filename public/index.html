@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="/screencall-icon.webp?v=2" />
   <link rel="manifest" href="/manifest.webmanifest?v=1" />
   <title>Экран · звонок с другом</title>
-  <link rel="stylesheet" href="style.css?v=20261228-7" />
+  <link rel="stylesheet" href="style.css?v=20261228-8" />
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
@@ -211,10 +211,24 @@
       <div class="advent-heading"><div><p class="advent-kicker">ТВОЁ НОВОГОДНЕЕ ОФОРМЛЕНИЕ</p><h1 id="tree-title">Моя ёлка</h1><p class="advent-description">Выбери украшение и нажми на ёлку. Игрушки можно перетаскивать, а гирлянду протянуть между двумя точками.</p></div><button id="tree-close" class="ghost mini" type="button">✕</button></div>
       <div class="tree-progress"><span id="tree-progress-text">Украшения: 0 из 15</span><span id="tree-status">Получи украшения в календаре</span></div>
       <div class="tree-layout"><div class="tree-stage">
-        <svg id="tree-canvas" viewBox="0 0 400 500" role="img" aria-label="Украшаемая ёлка">
-          <defs><linearGradient id="treeGreen" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#23784b"/><stop offset="1" stop-color="#0d3c2b"/></linearGradient><filter id="treeGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-          <path d="M200 25 L65 230 L135 230 L42 355 L155 355 L105 438 L295 438 L245 355 L358 355 L265 230 L335 230 Z" fill="url(#treeGreen)" stroke="#74bd83" stroke-width="5" stroke-linejoin="round"/>
-          <path d="M178 437h44v42h-44z" fill="#79502d"/><path d="M200 10l10 19 21 3-15 15 4 21-20-10-20 10 4-21-15-15 21-3z" fill="#ffe58c" stroke="#fff4c2" stroke-width="2" filter="url(#treeGlow)"/>
+        <svg id="tree-canvas" viewBox="0 0 400 500" role="img" aria-label="Пушистая новогодняя ёлка">
+          <defs>
+            <linearGradient id="treeGreen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#367e4e"/><stop offset=".42" stop-color="#155b39"/><stop offset="1" stop-color="#062d22"/></linearGradient>
+            <linearGradient id="treeEdge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5ca76b"/><stop offset="1" stop-color="#0a3828"/></linearGradient>
+            <linearGradient id="treeTrunk" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#4a2818"/><stop offset=".5" stop-color="#9b653b"/><stop offset="1" stop-color="#422517"/></linearGradient>
+            <radialGradient id="treeFloor"><stop stop-color="#d9e8dd" stop-opacity=".2"/><stop offset="1" stop-color="#d9e8dd" stop-opacity="0"/></radialGradient>
+            <filter id="treeGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <filter id="treeShadow"><feGaussianBlur stdDeviation="7"/></filter>
+          </defs>
+          <ellipse cx="200" cy="468" rx="150" ry="20" fill="#000" opacity=".3" filter="url(#treeShadow)"/>
+          <path d="M176 390 Q169 430 177 466 L223 466 Q231 423 224 390Z" fill="url(#treeTrunk)"/>
+          <path d="M200 30 C186 70 151 102 145 142 C121 163 103 187 86 220 C107 215 123 217 140 225 C113 250 83 283 58 322 C91 311 116 315 143 329 C117 355 98 387 83 419 C137 405 166 432 200 435 C234 432 263 405 317 419 C302 387 283 355 257 329 C284 315 309 311 342 322 C317 283 287 250 260 225 C277 217 293 215 314 220 C297 187 279 163 255 142 C249 102 214 70 200 30Z" fill="url(#treeGreen)" stroke="#0a3b28" stroke-width="3"/>
+          <g fill="none" stroke-linecap="round">
+            <path d="M200 38 Q190 112 88 218 M198 70 Q205 148 311 218 M197 118 Q177 180 58 320 M203 130 Q225 205 342 320 M198 196 Q171 265 84 416 M203 205 Q236 285 316 416" stroke="#5fa96c" stroke-width="5" opacity=".8"/>
+            <path d="M190 80l-39 40m50-12 37 40m-71 22-55 43m105-42 64 44m-128 22-68 57m140-53 72 56m-148 12-60 61m133-57 69 60m-125 9-45 54m94-54 51 51" stroke="#8acb82" stroke-width="2.5" opacity=".5"/>
+            <path d="M200 35 Q188 160 105 225 Q147 206 181 225 M200 35 Q212 160 295 225 Q253 206 219 225 M200 90 Q155 255 72 325 Q119 300 161 330 M200 90 Q245 255 328 325 Q281 300 239 330 M200 180 Q150 330 96 420 Q151 391 190 430 M200 180 Q250 330 304 420 Q249 391 210 430" stroke="#b1d99b" stroke-width="2" opacity=".36"/>
+          </g>
+          <path d="M200 8l11 22 24 3-18 17 5 25-22-12-22 12 5-25-18-17 24-3Z" fill="#ffe49a" stroke="#fff4c2" stroke-width="2" filter="url(#treeGlow)"/>
           <g id="tree-garlands"></g><g id="tree-ornaments"></g>
         </svg><p class="tree-tip">Игрушки ставь только на зелёную часть. Для гирлянды отметь две точки на ёлке.</p>
       </div><aside class="tree-inventory-panel"><strong>Твои украшения</strong><div id="tree-inventory" class="tree-inventory"></div><button id="tree-clear-selection" class="ghost wide" type="button">Снять выбор</button></aside></div>
@@ -248,6 +262,6 @@
     }
   </script>
   <script type="module" src="firebase-auth.js?v=20261212-6"></script>
-  <script src="app.js?v=20261228-7"></script>
+  <script src="app.js?v=20261228-8"></script>
 </body>
 </html>
