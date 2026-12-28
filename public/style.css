@@ -658,8 +658,11 @@ img {
 #tree-canvas{display:block;width:100%;max-height:min(58vh,560px);touch-action:none;cursor:crosshair}.tree-tip,.tree-footer{margin:8px 0 0;color:#a8c9b5;font-size:11px;line-height:1.5;text-align:center}
 .tree-inventory-panel{padding:12px;border:1px solid rgba(125,205,151,.2);border-radius:14px;background:rgba(255,255,255,.035)}.tree-inventory-panel>strong{display:block;margin-bottom:10px}.tree-inventory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
 .tree-item-choice{min-width:0;min-height:62px;display:grid;place-items:center;gap:2px;padding:5px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);color:#fff}.tree-item-choice span{font-size:23px}.tree-item-choice small{font-size:9px;opacity:.8}.tree-item-choice.selected{border-color:#ffe29b;background:rgba(255,214,119,.18)}.tree-item-choice.used{opacity:.3}
-body[data-tree-theme="on"] button.primary{background:var(--tree-accent)!important;border-color:var(--tree-accent)!important;color:#fff}
-body[data-tree-theme="on"] button:not(.primary):hover:not(:disabled),body[data-tree-theme="on"] .channel-item.active,body[data-tree-theme="on"] .dm-item.active{border-color:var(--tree-accent)!important}
-body[data-tree-theme="on"] .workspace-header,body[data-tree-theme="on"] .channel-sidebar,body[data-tree-theme="on"] .server-rail{border-color:var(--tree-accent-soft)}
+body[data-tree-theme="on"] button.primary{background:var(--tree-accent)!important;color:#fff}
+.tree-inventory-orb{display:block;width:25px;height:25px;border-radius:50%;background:radial-gradient(circle at 28% 22%,#fff 0 5%,color-mix(in srgb,var(--ornament-color),white 45%) 12%,var(--ornament-color) 45%,#111 100%);box-shadow:inset -3px -4px 6px #0008,0 2px 6px #0008;border:1px solid #fff9}
+.tree-inventory-garland{display:block;width:34px;height:18px;border-bottom:3px solid #d5b35e;border-radius:0 0 50% 50%;position:relative}
+.tree-inventory-garland:before{content:"";position:absolute;left:2px;right:2px;bottom:-3px;height:4px;background:radial-gradient(circle,#fff6a8 0 2px,transparent 3px) 0 0/10px 4px repeat-x}
+.tree-item-choice.selected{border-color:#f6d88c;background:rgba(255,214,119,.18);box-shadow:0 0 0 1px #f6d88c55,0 4px 14px #0005}
+.tree-bauble{transition:filter .15s}.tree-bauble:hover{filter:brightness(1.12)}
 .profile-bg-winter_tree_hat{background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.85) 0 3%,transparent 35%),linear-gradient(145deg,#b51f37,#1b653e 48%,#102d48)!important;position:relative}.profile-bg-winter_tree_hat:after{content:"🎅";position:absolute;top:8px;right:12px;font-size:42px;filter:drop-shadow(0 3px 5px #0008)}
 @media(max-width:680px){.tree-layout{grid-template-columns:1fr}.tree-inventory{grid-template-columns:repeat(5,minmax(0,1fr))}.tree-progress{flex-direction:column}.tree-card{padding:14px}.tree-overlay{padding:8px}}
