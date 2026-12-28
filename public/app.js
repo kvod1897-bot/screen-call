@@ -1733,22 +1733,31 @@ socket.on('group-voice-signal', ({from,data}) => handleGroupVoiceSignal(from,dat
 
 socket.on('chat-message', (message) => {
   if (!message || typeof message.text !== 'string') return;
+
+  // Обновляем открытый рабочий чат независимо от состояния старой панели чата.
+  const workspacePeer = message.from === me ? message.to : message.from;
+  if (workspaceMode === 'dm' && activeFriend === workspacePeer) {
+    if (!workspaceMessagesData.some((item) => item.id === message.id)) {
+      workspaceMessagesData.push(message);
+      renderWorkspaceMessages();
+    }
+  }
+
+  // Старую компактную панель обновляем отдельно.
   if (message.from === me) {
-    if (selectedChat === message.to && !chatMessages.some((m) => m.id === message.id)) {
+    if (selectedChat === message.to && !chatMessages.some((item) => item.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
-      if(workspaceMode==='dm'&&activeFriend===message.to&&!workspaceMessagesData.some(m=>m.id===message.id)){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
     return;
   }
 
   if (selectedChat === message.from) {
-    if (!chatMessages.some((m) => m.id === message.id)) {
+    if (!chatMessages.some((item) => item.id === message.id)) {
       chatMessages.push(message);
       renderChatMessages();
-      if(workspaceMode==='dm'&&activeFriend===message.from&&!workspaceMessagesData.some(m=>m.id===message.id)){workspaceMessagesData.push(message);renderWorkspaceMessages();}
     }
-  } else {
+  } else if (workspaceMode !== 'dm' || activeFriend !== message.from) {
     toast(`Новое сообщение от ${message.from}`);
     showNotification(`Сообщение от ${message.from}`, message.text, `message-${message.from}`);
   }
