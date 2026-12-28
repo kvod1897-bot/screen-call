@@ -636,21 +636,21 @@ const cleanNick = (s) =>
     .slice(0, MAX_NICK);
 
 const ADVENT_REWARDS = [
-  { id: 'winter_avatar_santa', type: 'avatar', value: '🎅', title: 'Санта' },
-  { id: 'winter_bg_snow', type: 'background', value: 'winter_snow', title: 'Снежное сияние' },
-  { id: 'winter_frame_ice', type: 'frame', value: 'winter_ice', title: 'Ледяная рамка' },
-  { id: 'winter_avatar_deer', type: 'avatar', value: '🦌', title: 'Северный олень' },
-  { id: 'winter_bg_aurora', type: 'background', value: 'winter_aurora', title: 'Северное сияние' },
-  { id: 'winter_frame_snow', type: 'frame', value: 'winter_snow', title: 'Снежная рамка' },
-  { id: 'winter_avatar_snowman', type: 'avatar', value: '☃️', title: 'Снеговик' },
-  { id: 'winter_bg_night', type: 'background', value: 'winter_night', title: 'Новогодняя ночь' },
-  { id: 'winter_frame_crystal', type: 'frame', value: 'winter_crystal', title: 'Кристальная рамка' },
-  { id: 'winter_avatar_tree', type: 'avatar', value: '🎄', title: 'Ёлочка' },
-  { id: 'winter_bg_gold', type: 'background', value: 'winter_gold', title: 'Золотой праздник' },
-  { id: 'winter_frame_candy', type: 'frame', value: 'winter_candy', title: 'Карамельная рамка' },
-  { id: 'winter_avatar_penguin', type: 'avatar', value: '🐧', title: 'Пингвин' },
-  { id: 'winter_bg_frost', type: 'background', value: 'winter_frost', title: 'Морозный узор' },
-  { id: 'winter_frame_crown', type: 'frame', value: 'winter_crown', title: 'Корона Нового года' }
+  { id: 'winter_avatar_santa', type: 'avatar', value: '🎅', title: 'Санта', treeItem: { id:'tree_1', kind:'bauble', emoji:'🎅', color:'#e74b4b' } },
+  { id: 'winter_bg_snow', type: 'background', value: 'winter_snow', title: 'Снежное сияние', treeItem: { id:'tree_2', kind:'bauble', emoji:'🔵', color:'#6ecbff' } },
+  { id: 'winter_frame_ice', type: 'frame', value: 'winter_ice', title: 'Ледяная рамка', treeItem: { id:'tree_3', kind:'bauble', emoji:'🟡', color:'#ffd166' } },
+  { id: 'winter_avatar_deer', type: 'avatar', value: '🦌', title: 'Северный олень', treeItem: { id:'tree_4', kind:'bauble', emoji:'🦌', color:'#b87946' } },
+  { id: 'winter_bg_aurora', type: 'background', value: 'winter_aurora', title: 'Северное сияние', treeItem: { id:'tree_5', kind:'bauble', emoji:'🟢', color:'#56d69a' } },
+  { id: 'winter_frame_snow', type: 'frame', value: 'winter_snow', title: 'Снежная рамка', treeItem: { id:'tree_6', kind:'bauble', emoji:'🟣', color:'#bd83ff' } },
+  { id: 'winter_avatar_snowman', type: 'avatar', value: '☃️', title: 'Снеговик', treeItem: { id:'tree_7', kind:'bauble', emoji:'⚪', color:'#e9f4ff' } },
+  { id: 'winter_bg_night', type: 'background', value: 'winter_night', title: 'Новогодняя ночь', treeItem: { id:'tree_8', kind:'bauble', emoji:'🟠', color:'#ff9f43' } },
+  { id: 'winter_frame_crystal', type: 'frame', value: 'winter_crystal', title: 'Кристальная рамка', treeItem: { id:'tree_9', kind:'garland', emoji:'〰️', color:'#ffd166' } },
+  { id: 'winter_avatar_tree', type: 'avatar', value: '🎄', title: 'Ёлочка', treeItem: { id:'tree_10', kind:'bauble', emoji:'🔴', color:'#ef5555' } },
+  { id: 'winter_bg_gold', type: 'background', value: 'winter_gold', title: 'Золотой праздник', treeItem: { id:'tree_11', kind:'garland', emoji:'〰️', color:'#7be0bb' } },
+  { id: 'winter_frame_candy', type: 'frame', value: 'winter_candy', title: 'Карамельная рамка', treeItem: { id:'tree_12', kind:'bauble', emoji:'🔵', color:'#68bfff' } },
+  { id: 'winter_avatar_penguin', type: 'avatar', value: '🐧', title: 'Пингвин', treeItem: { id:'tree_13', kind:'bauble', emoji:'🟡', color:'#ffdb69' } },
+  { id: 'winter_bg_frost', type: 'background', value: 'winter_frost', title: 'Морозный узор', treeItem: { id:'tree_14', kind:'garland', emoji:'〰️', color:'#e9f4ff' } },
+  { id: 'winter_frame_crown', type: 'frame', value: 'winter_crown', title: 'Корона Нового года', treeItem: { id:'tree_15', kind:'bauble', emoji:'💜', color:'#bd83ff' } }
 ];
 const ADVENT_START = '2026-12-27';
 const ADVENT_END = '2027-01-10';
@@ -658,7 +658,7 @@ function adventTodayKey() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 const PROFILE_AVATARS = new Set(['🙂','😎','🐱','🐼','🦊','🐸','👾','🚀','🎮','🌙','⭐','🔥','🎅','🦌','☃️','🎄','🐧']);
-const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light','winter_snow','winter_aurora','winter_night','winter_gold','winter_frost']);
+const PROFILE_BACKGROUNDS = new Set(['midnight','ocean','sunset','forest','violet','rose','light','winter_snow','winter_aurora','winter_night','winter_gold','winter_frost','winter_tree_hat']);
 const PROFILE_FRAMES = new Set(['none','gold','neon','rainbow','diamond','orbit','flame','discord','winter_ice','winter_snow','winter_crystal','winter_candy','winter_crown']);
 const PROFILE_IMAGE_RE = /^data:image\/(png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
 function cleanProfileImage(value, maxLength = 230000) {
@@ -676,7 +676,9 @@ function sanitizeProfile(value = {}) {
     appTheme: value.appTheme === 'light' ? 'light' : 'dark',
     appBackground,
     adventClaims: Array.isArray(value.adventClaims) ? [...new Set(value.adventClaims.filter(x => /^2026-12-(2[7-9]|3[01])$|^2027-01-(0[1-9]|10)$/.test(x)))].slice(0, 15) : [],
-    adventUnlocked: Array.isArray(value.adventUnlocked) ? [...new Set(value.adventUnlocked.filter(x => ADVENT_REWARDS.some(reward => reward.id === x)))].slice(0, 15) : []
+    adventUnlocked: Array.isArray(value.adventUnlocked) ? [...new Set(value.adventUnlocked.filter(x => ADVENT_REWARDS.some(reward => reward.id === x)))].slice(0, 15) : [],
+    treeDecorations: Array.isArray(value.treeDecorations) ? value.treeDecorations.filter(x => x && ADVENT_REWARDS.some(r => r.treeItem?.id === x.id) && Number.isFinite(x.x) && Number.isFinite(x.y) && x.x >= 40 && x.x <= 360 && x.y >= 55 && x.y <= 440 && (ADVENT_REWARDS.find(r=>r.treeItem?.id===x.id)?.treeItem.kind !== 'garland' || (Number.isFinite(x.x2)&&Number.isFinite(x.y2)&&x.x2>=40&&x.x2<=360&&x.y2>=55&&x.y2<=440))).slice(0,15).map(x=>({id:x.id,x:Math.round(x.x),y:Math.round(x.y),...(Number.isFinite(x.x2)?{x2:Math.round(x.x2),y2:Math.round(x.y2)}:{})})) : [],
+    treeGrandReward: value.treeGrandReward === true
   };
 }
 
@@ -1032,6 +1034,10 @@ io.on('connection', (socket) => {
     user.socketId = socket.id;
     user.lastSeen = null;
     socket.data.nickname = nick;
+    if (!user.profile.treeGrandReward && adventTodayKey() > ADVENT_END && (user.profile.treeDecorations || []).length === 15) {
+      user.profile = sanitizeProfile({ ...user.profile, background:'winter_tree_hat', treeGrandReward:true });
+      save();
+    }
 
     socket.emit('registered', {
       nickname: nick,
@@ -1062,6 +1068,11 @@ io.on('connection', (socket) => {
     }
     incoming.adventClaims = user.profile.adventClaims || [];
     incoming.adventUnlocked = user.profile.adventUnlocked || [];
+    const ownedTreeIds = new Set(ADVENT_REWARDS.filter(r => incoming.adventUnlocked.includes(r.id)).map(r => r.treeItem?.id).filter(Boolean));
+    incoming.treeDecorations = incoming.treeDecorations.filter(item => ownedTreeIds.has(item.id));
+    if (incoming.treeDecorations.length === 15 && !user.profile.treeCompletedAt) incoming.treeCompletedAt = adventTodayKey();
+    else incoming.treeCompletedAt = user.profile.treeCompletedAt || '';
+    incoming.treeGrandReward = user.profile.treeGrandReward === true;
     user.profile = incoming;
     save();
     socket.emit('profile-updated', user.profile);
