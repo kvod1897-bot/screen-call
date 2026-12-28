@@ -634,3 +634,17 @@ img {
   border-radius: 12px;
   object-fit: cover;
 }
+
+
+/* Просмотр вложений прямо внутри Screen Call без перехода на новую страницу */
+.message-attachment-link{display:inline-flex;align-items:center;justify-content:flex-start;max-width:100%;cursor:pointer;font:inherit;text-align:left}
+.message-attachment-link:disabled{opacity:.55;cursor:wait}
+.attachment-viewer{position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,14,.88);backdrop-filter:blur(9px)}
+.attachment-viewer[hidden]{display:none}
+.attachment-viewer-card{position:relative;display:flex;flex-direction:column;gap:12px;width:min(100%,1000px);max-height:calc(100dvh - 36px);padding:14px;border:1px solid rgba(155,190,235,.25);border-radius:18px;background:#111a29;box-shadow:0 24px 90px #0009}
+.attachment-viewer-close{position:absolute;z-index:2;right:9px;top:9px;width:40px;height:40px;border:1px solid #ffffff44;border-radius:12px;background:#101827e8;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.attachment-viewer-image{display:block;width:100%;height:auto;max-height:calc(100dvh - 125px);object-fit:contain;border-radius:10px}
+.attachment-viewer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.attachment-viewer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dbe8f8;font-size:13px}
+.attachment-viewer-download{flex:none}
+@media(max-width:620px){.attachment-viewer{padding:8px}.attachment-viewer-card{width:100%;max-height:calc(100dvh - 16px);padding:9px;border-radius:14px}.attachment-viewer-image{max-height:calc(100dvh - 105px)}.attachment-viewer-actions{gap:7px}.attachment-viewer-download{padding:10px 12px}}
