@@ -611,14 +611,15 @@ function setAvatarElement(element, avatar, frame = 'none') {
 
 function setProfileBackground(element, background) {
   if (!element) return;
+  for (const cls of [...element.classList]) if (cls.startsWith('profile-bg-')) element.classList.remove(cls);
   if (typeof background === 'string' && background.startsWith('data:image/')) {
-    element.className = element.classList.contains('profile-preview') ? 'profile-preview profile-bg-custom' : 'profile-mini profile-bg-custom';
+    element.classList.add('profile-bg-custom');
     element.style.backgroundImage = `linear-gradient(90deg,rgba(8,12,20,.48),rgba(8,12,20,.18)),url("${background}")`;
     element.style.backgroundSize = 'cover';
     element.style.backgroundPosition = 'center';
   } else {
     element.style.backgroundImage = '';
-    element.className = element.classList.contains('profile-preview') ? `profile-preview profile-bg-${background}` : `profile-mini profile-bg-${background}`;
+    element.classList.add('profile-bg-' + (background || 'midnight'));
   }
 }
 
