@@ -2359,6 +2359,10 @@ chatNotificationsBtn?.addEventListener('click', enableNotifications);
 notificationsSettingsBtn?.addEventListener('click', enableNotifications);
 
 profileSettingsOpen?.addEventListener('click', openProfileSettings);
+$('profile-logout-button')?.addEventListener('click', () => {
+  $('profile-settings').hidden = true;
+  $('change-nick')?.click();
+});
 profileCardOpen?.addEventListener('click', openProfileSettings);
 activeCallBanner?.addEventListener('click', () => {
   // Во время исходящего вызова тоже открываем экран звонка,
