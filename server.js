@@ -1228,6 +1228,8 @@ io.on('connection', (socket) => {
     if (attachment) { try { const h = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: attachment.key })); if (Number(h.ContentLength) !== Number(attachment.size)) return; } catch { return; } }
     const message = { id: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), from: nick, text: body, ...(attachment ? { attachment: { key: attachment.key, name: safeFileName(attachment.name), type: String(attachment.type || 'application/octet-stream').slice(0,160), size: Number(attachment.size) } } : {}), at: Date.now() };
     group.messages[channelId] ||= []; group.messages[channelId].push(message); group.messages[channelId] = group.messages[channelId].slice(-MAX_MESSAGES_PER_CHAT); save();
+    // Отправитель тоже получает событие, чтобы сообщение сразу появилось у него в открытом канале.
+    socket.emit('group-chat-message', { groupId: group.id, channelId, message });
     for (const member of group.members) {
       if (member === nick) continue;
       const target = registry.get(member)?.socketId;
