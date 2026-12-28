@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
+  <defs>
+    <clipPath id="rounded">
+      <rect x="0" y="0" width="1254" height="1254" rx="226" ry="226"/>
+    </clipPath>
+  </defs>
+  <image href="/screencall-icon.webp?v=2" width="1254" height="1254" preserveAspectRatio="xMidYMid slice" clip-path="url(#rounded)"/>
+</svg>
