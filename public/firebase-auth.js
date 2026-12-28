@@ -149,7 +149,18 @@ window.ScreenCallAuth = {
             else finish(new Error('Android вернул пустой push-токен.'));
           });
           errorListener = await nativePush.addListener('registrationError', error => {
-            finish(new Error(error?.message || 'Не удалось зарегистрировать push-уведомления Android.'));
+            console.error('Screen Call Android FCM registrationError:', error);
+            const details = [
+              error?.code ? `код: ${error.code}` : '',
+              error?.message || error?.error?.message || '',
+              error?.error ? String(error.error) : '',
+              (!error?.code && !error?.message && !error?.error?.message)
+                ? (() => { try { return JSON.stringify(error); } catch { return ''; } })()
+                : ''
+            ].filter(Boolean).join(' — ');
+            finish(new Error(details
+              ? `Ошибка регистрации Android Push: ${details}`
+              : 'Ошибка регистрации Android Push: Android/Google Play Services не вернули описание ошибки. Проверь обновления Google Play Services и подключение к интернету.'));
           });
           await nativePush.register();
         } catch (error) { finish(error); }
