@@ -414,7 +414,7 @@ app.get('/api/files/url', async (req, res) => {
     if (!allowed) return res.status(403).json({ error: 'Нет доступа к этому файлу.' });
     const head = await s3.send(new HeadObjectCommand({ Bucket: FILE_BUCKET, Key: key }));
     const type = String(head.ContentType || 'application/octet-stream');
-    const inline = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(type) && req.query.download !== '1';
+    const inline = /^image\/(png|jpeg|gif|webp|avif)$/i.test(type) && req.query.download !== '1';
     const fileName = parts[parts.length - 1].replace(/^[0-9a-f-]+-/, '');
     const disposition = (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(fileName);
     res.setHeader('Cache-Control', 'no-store'); res.json({ url, contentType: type, size: head.ContentLength || 0 });
