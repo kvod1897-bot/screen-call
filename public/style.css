@@ -605,3 +605,32 @@ body[data-theme="light"] .channel-delete-btn{color:#68758a}
 .friend-center-badge{position:absolute;top:-6px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#e05260;color:#fff;font-size:10px;font-weight:800;line-height:1;border:2px solid #20232d}
 .friend-center-badge[hidden]{display:none}
 @media(max-width:620px){.profile-actions .friend-center-open-btn{flex:0 0 36px;min-width:36px;height:32px;font-size:19px}}
+
+
+/* Единый стиль изображений Screen Call на ПК и телефонах */
+img {
+  border-radius: 14px;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.auth-brand-image {
+  display: block;
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  align-self: center;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.message-attachment img,
+.workspace-message img,
+.profile-preview img,
+.profile-card-open img {
+  border-radius: 12px;
+  object-fit: cover;
+}
