@@ -101,7 +101,7 @@
     <aside class="channel-sidebar">
       <div class="channel-top"><strong id="workspace-title">Сообщения</strong><div class="channel-top-actions"><button id="invite-group" class="mini ghost" type="button" title="Добавить участника" hidden>＋</button><button id="delete-group" class="mini ghost delete-group-btn" type="button" title="Удалить группу" aria-label="Удалить группу" hidden>🗑</button></div></div>
       <div id="channel-list" class="channel-list"></div>
-      <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="friend-center-open" class="mini ghost friend-center-open-btn" type="button" title="Заявки в друзья" aria-label="Заявки в друзья">＋<span id="friend-center-badge" class="friend-center-badge" hidden>0</span></button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Текст</button><button id="create-voice-channel" class="mini ghost" type="button" hidden>＋ Голос</button></div><button id="advent-open" class="advent-nav-button" type="button"><span class="advent-nav-art">🎄</span><span><strong>Новогодний календарь</strong><small>Подарки до 10 января</small></span><span class="advent-nav-sparkle">✦</span></button></div>
+      <div class="channel-bottom"><button id="profile-card-open" class="profile-card-open" type="button"><span id="my-avatar" class="avatar-badge">🙂</span><span class="profile-card-text"><strong id="workspace-me">—</strong><small>Мой профиль</small></span><span class="profile-card-more">•••</span></button><div class="profile-actions"><button id="profile-settings-open" class="mini ghost" type="button">⚙ Настройки</button><button id="friend-center-open" class="mini ghost friend-center-open-btn" type="button" title="Заявки в друзья" aria-label="Заявки в друзья">＋<span id="friend-center-badge" class="friend-center-badge" hidden>0</span></button><button id="create-channel" class="mini ghost" type="button" hidden>＋ Текст</button><button id="create-voice-channel" class="mini ghost" type="button" hidden>＋ Голос</button></div><button id="advent-open" class="advent-nav-button" type="button"><span class="advent-nav-art">🎁</span><span><strong>Новогодний календарь</strong><small>Подарки до 10 января</small></span><span class="advent-nav-sparkle">✦</span></button><button id="tree-open" class="advent-nav-button tree-nav-button" type="button"><span class="advent-nav-art">🎄</span><span><strong>Моя ёлка</strong><small>Укрась своими подарками</small></span><span class="advent-nav-sparkle">✧</span></button></div>
     </aside>
     <section class="workspace-main">
       <header class="workspace-header">
@@ -203,6 +203,22 @@
       <div id="advent-grid" class="advent-grid"></div>
       <p id="advent-status" class="advent-status" aria-live="polite"></p>
       <div class="advent-footer"><span>❄ Подарки остаются у тебя навсегда</span><span>Screen Call · Winter Event</span></div>
+    </section>
+  </div>
+
+  <div id="tree-modal" class="overlay tree-overlay" hidden>
+    <section class="card tree-card" role="dialog" aria-modal="true" aria-labelledby="tree-title">
+      <div class="advent-heading"><div><p class="advent-kicker">ТВОЁ НОВОГОДНЕЕ ОФОРМЛЕНИЕ</p><h1 id="tree-title">Моя ёлка</h1><p class="advent-description">Выбери украшение и нажми на ёлку. Игрушки можно перетаскивать, а гирлянду протянуть между двумя точками.</p></div><button id="tree-close" class="ghost mini" type="button">✕</button></div>
+      <div class="tree-progress"><span id="tree-progress-text">Украшения: 0 из 15</span><span id="tree-status">Получи украшения в календаре</span></div>
+      <div class="tree-layout"><div class="tree-stage">
+        <svg id="tree-canvas" viewBox="0 0 400 500" role="img" aria-label="Украшаемая ёлка">
+          <defs><linearGradient id="treeGreen" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#23784b"/><stop offset="1" stop-color="#0d3c2b"/></linearGradient><filter id="treeGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+          <path d="M200 25 L65 230 L135 230 L42 355 L155 355 L105 438 L295 438 L245 355 L358 355 L265 230 L335 230 Z" fill="url(#treeGreen)" stroke="#74bd83" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M178 437h44v42h-44z" fill="#79502d"/><path d="M200 10l10 19 21 3-15 15 4 21-20-10-20 10 4-21-15-15 21-3z" fill="#ffe58c" stroke="#fff4c2" stroke-width="2" filter="url(#treeGlow)"/>
+          <g id="tree-garlands"></g><g id="tree-ornaments"></g>
+        </svg><p class="tree-tip">Игрушки ставь только на зелёную часть. Для гирлянды отметь две точки на ёлке.</p>
+      </div><aside class="tree-inventory-panel"><strong>Твои украшения</strong><div id="tree-inventory" class="tree-inventory"></div><button id="tree-clear-selection" class="ghost wide" type="button">Снять выбор</button></aside></div>
+      <p class="tree-footer">🎁 Украшения открываются в календаре. Полностью наряди ёлку до конца события — и получи особую награду!</p>
     </section>
   </div>
 
