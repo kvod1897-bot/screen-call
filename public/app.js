@@ -288,23 +288,7 @@ function showFriendProfile(nickname) {
 }
 $('friend-profile-close')?.addEventListener('click', () => { friendProfileModal.hidden = true; });
 friendProfileModal?.addEventListener('click', e => { if (e.target === friendProfileModal) friendProfileModal.hidden = true; });
-socket.on('friend-profile-data', data => {
-  if (!data || data.nickname !== openedFriendProfile) return;
-  if (data.profile) {
-    profileCache.set(data.nickname, data.profile);
-    setProfileBackground(friendProfileCover, data.profile.background || 'midnight');
-    setAvatarElement(friendProfileAvatar, data.profile.avatar, data.profile.frame || 'none');
-  }
-  friendProfileFriends.replaceChildren();
-  const list = Array.isArray(data.friends) ? data.friends : [];
-  if (!list.length) { const empty=document.createElement('p'); empty.className='hint'; empty.textContent='Пока нет друзей.'; friendProfileFriends.append(empty); return; }
-  for (const f of list) {
-    const row=document.createElement('div'); row.className='friend-profile-friend';
-    const avatar=document.createElement('span'); avatar.className='avatar-badge'; setAvatarElement(avatar,f.profile?.avatar || '🙂',f.profile?.frame || 'none');
-    const name=document.createElement('span'); name.textContent=f.name;
-    row.append(avatar,name); friendProfileFriends.append(row);
-  }
-});
+
 
 
 /* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
