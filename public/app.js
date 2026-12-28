@@ -1965,7 +1965,7 @@ function renderFriendCenter() {
   friendInCount.textContent = String(incoming.length);
   const friendBadge = $('friend-center-badge');
   if (friendBadge) {
-    friendBadge.textContent = incoming.length > 9 ? '9+' : String(incoming.length);
+    friendBadge.textContent = incoming.length > 10 ? '10+' : String(incoming.length);
     friendBadge.hidden = incoming.length === 0;
   }
   friendIncomingList.replaceChildren();
