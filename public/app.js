@@ -178,7 +178,10 @@ const treeModal=$('tree-modal'),treeCanvas=$('tree-canvas'),treeInventory=$('tre
 let selectedTreeItem=null,garlandStart=null,dragTreeItem=null;
 function ownedTreeItems(){const unlocked=new Set(myProfile.adventUnlocked||[]);return ADVENT_REWARDS.filter(r=>unlocked.has(r.id)&&r.treeItem).map(r=>r.treeItem);}
 function treePoint(e){const p=treeCanvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(treeCanvas.getScreenCTM().inverse());}
-function pointOnTree(p){return p.y>=55&&p.y<=435&&Math.abs(p.x-200)<=14+(p.y-55)*.34;}
+function pointOnTree(p){
+ const poly=[[200,25],[65,230],[135,230],[42,355],[155,355],[105,438],[295,438],[245,355],[358,355],[265,230],[335,230]];
+ let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>p.y)!==(b[1]>p.y))&&(p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0]))inside=!inside;}return inside;
+}
 function treePlaced(){return myProfile.treeDecorations||[];}
 function renderTree(){
  if(!treeCanvas)return;const items=ownedTreeItems(),placed=treePlaced(),used=new Set(placed.map(x=>x.id));treeInventory.replaceChildren();
@@ -1748,7 +1751,8 @@ socket.on('advent-claimed', ({day,reward,profile}) => {
   applyProfileAppearance();
   renderAdventCalendar();
   refreshAdventCosmetics();
-  if(reward)toast('Подарок получен: '+reward.title+'! Он появился в настройках профиля.');
+  renderTree();
+  if(reward)toast('Подарок получен: '+reward.title+' и украшение для ёлки!');
 });
 socket.on('advent-claim-error', message => { if(adventStatus)adventStatus.textContent=message||'Не удалось получить подарок.';renderAdventCalendar(); });
 socket.on('group-created', ({group}) => { if(group){groups=[...groups.filter(g=>g.id!==group.id),group];openGroup(group.id);} });
@@ -2456,7 +2460,7 @@ if ($('call-stage-slot') && $('call-controls-slot')) {
 }
 $('advent-open')?.addEventListener('click',openAdventCalendar);
 $('advent-close')?.addEventListener('click',closeAdventCalendar);
-$('tree-open')?.addEventListener('click',openTree);
+
 adventModal?.addEventListener('click',event=>{if(event.target===adventModal)closeAdventCalendar();});
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
