@@ -417,6 +417,7 @@ app.get('/api/files/url', async (req, res) => {
     const inline = /^image\/(png|jpeg|gif|webp|avif)$/i.test(type) && req.query.download !== '1';
     const fileName = parts[parts.length - 1].replace(/^[0-9a-f-]+-/, '');
     const disposition = (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(fileName);
+    const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: FILE_BUCKET, Key: key, ResponseContentDisposition: disposition }), { expiresIn: 3600 });
     res.setHeader('Cache-Control', 'no-store'); res.json({ url, contentType: type, size: head.ContentLength || 0 });
   } catch (error) { if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') return res.status(404).json({ error: 'Файл не найден.' }); console.error('Ошибка ссылки на файл:', error.message); res.status(500).json({ error: 'Не удалось открыть файл.' }); }
 });
