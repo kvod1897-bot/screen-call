@@ -184,14 +184,47 @@ function pointOnTree(p){
 }
 function treePlaced(){return myProfile.treeDecorations||[];}
 function renderTree(){
- if(!treeCanvas)return;const items=ownedTreeItems(),placed=treePlaced(),used=new Set(placed.map(x=>x.id));treeInventory.replaceChildren();
- items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='tree-item-choice'+(selectedTreeItem?.id===item.id?' selected':'')+(used.has(item.id)?' used':'');b.disabled=used.has(item.id);b.innerHTML='<span>'+item.emoji+'</span><small>'+(item.kind==='garland'?'Гирлянда':'Игрушка')+'</small>';b.addEventListener('click',()=>{selectedTreeItem=item;garlandStart=null;renderTree();});treeInventory.append(b);});
- treeGarlands.replaceChildren();treeOrnaments.replaceChildren();
- placed.forEach(item=>{const meta=items.find(x=>x.id===item.id);if(!meta)return;
- if(meta.kind==='garland'){const mx=(item.x+item.x2)/2,my=(item.y+item.y2)/2+Math.min(42,Math.abs(item.x2-item.x)*.18+18);const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M '+item.x+' '+item.y+' Q '+mx+' '+my+' '+item.x2+' '+item.y2);path.setAttribute('stroke',meta.color);path.setAttribute('stroke-width','7');path.setAttribute('stroke-linecap','round');path.setAttribute('fill','none');path.setAttribute('filter','url(#treeGlow)');treeGarlands.append(path);const bulbs=document.createElementNS('http://www.w3.org/2000/svg','text');bulbs.textContent='✦  ✦  ✦  ✦  ✦';bulbs.setAttribute('x',mx-35);bulbs.setAttribute('y',my-1);bulbs.setAttribute('font-size','12');bulbs.setAttribute('fill','#fff2a6');bulbs.setAttribute('pointer-events','none');treeGarlands.append(bulbs);}
- else{const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.textContent=meta.emoji;t.setAttribute('x',item.x);t.setAttribute('y',item.y);t.setAttribute('font-size','27');t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','middle');t.setAttribute('filter','url(#treeGlow)');t.dataset.treeId=item.id;t.style.cursor='grab';treeOrnaments.append(t);}
+ if(!treeCanvas)return;
+ const ns='http://www.w3.org/2000/svg',items=ownedTreeItems(),placed=treePlaced(),used=new Set(placed.map(x=>x.id));
+ treeInventory.replaceChildren();
+ const svgEl=(tag,attrs,parent)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,String(v)));parent.append(el);return el;};
+ items.forEach(item=>{
+   const b=document.createElement('button');b.type='button';b.className='tree-item-choice'+(selectedTreeItem?.id===item.id?' selected':'')+(used.has(item.id)?' used':'');b.disabled=used.has(item.id);
+   const preview=document.createElement('span');preview.className=item.kind==='garland'?'tree-inventory-garland':'tree-inventory-orb';preview.style.setProperty('--ornament-color',item.color);b.append(preview);
+   const label=document.createElement('small');label.textContent=item.kind==='garland'?'Гирлянда':'Стеклянный шар';b.append(label);
+   b.addEventListener('click',()=>{selectedTreeItem=item;garlandStart=null;renderTree();});treeInventory.append(b);
  });
- $('tree-progress-text').textContent='Украшения: '+placed.length+' из 15';$('tree-status').textContent=placed.length===15?'Ёлка полностью украшена! 🎉':selectedTreeItem?(selectedTreeItem.kind==='garland'?(garlandStart?'Отметь вторую точку':'Отметь первую точку гирлянды'):'Нажми на место ёлки'):'Выбери украшение справа';$('tree-clear-selection').disabled=!selectedTreeItem;
+ treeGarlands.replaceChildren();treeOrnaments.replaceChildren();
+ placed.forEach((item,index)=>{
+   const meta=items.find(x=>x.id===item.id);if(!meta)return;
+   if(meta.kind==='garland'){
+     const mx=(item.x+item.x2)/2,my=(item.y+item.y2)/2+Math.min(46,Math.abs(item.x2-item.x)*.2+20);
+     const d='M '+item.x+' '+item.y+' Q '+mx+' '+my+' '+item.x2+' '+item.y2;
+     svgEl('path',{d,stroke:'#24382b','stroke-width':9,'stroke-linecap':'round',fill:'none'},treeGarlands);
+     svgEl('path',{d,stroke:'#d4ad55','stroke-width':2,'stroke-linecap':'round',fill:'none'},treeGarlands);
+     const count=Math.max(5,Math.min(13,Math.round(Math.hypot(item.x2-item.x,item.y2-item.y)/23)));
+     for(let i=0;i<=count;i++){const t=i/count,x=(1-t)*(1-t)*item.x+2*(1-t)*t*mx+t*t*item.x2,y=(1-t)*(1-t)*item.y+2*(1-t)*t*my+t*t*item.y2;
+       const bulb=svgEl('circle',{cx:x,cy:y,r:3.8,fill:['#ffe58a','#f7a7b6','#9ee5ff','#b8f2b1'][i%4],stroke:'#fff8d5','stroke-width':.8,filter:'url(#treeGlow)'},treeGarlands);
+     }
+   }else{
+     const g=svgEl('g',{transform:'translate('+item.x+' '+item.y+')',class:'tree-bauble', 'data-tree-id':item.id},treeOrnaments);g.style.cursor='grab';
+     svgEl('path',{d:'M -3 -12 Q -4 -19 0 -19 Q 4 -19 3 -12',fill:'none',stroke:'#e8d6a5','stroke-width':2},g);
+     svgEl('rect',{x:-5,y:-13,width:10,height:5,rx:1.5,fill:'#d8bd7b',stroke:'#fff0c1','stroke-width':.8},g);
+     const gradId='baubleGrad'+index;
+     const defs=treeCanvas.querySelector('defs');
+     const grad=svgEl('radialGradient',{id:gradId,cx:'28%',cy:'22%',r:'78%'},defs);
+     svgEl('stop',{offset:'0%','stop-color':'#ffffff'},grad);
+     svgEl('stop',{offset:'18%','stop-color':meta.color},grad);
+     svgEl('stop',{offset:'72%','stop-color':meta.color},grad);
+     svgEl('stop',{offset:'100%','stop-color':'#17202a'},grad);
+     svgEl('circle',{cx:0,cy:0,r:10.5,fill:'url(#'+gradId+')',stroke:'#f7e7c2','stroke-width':.9,filter:'url(#treeGlow)'},g);
+     svgEl('ellipse',{cx:-3.3,cy:-4.3,rx:2.4,ry:4.2,fill:'#fff',opacity:.68,transform:'rotate(-28 -3.3 -4.3)'},g);
+     svgEl('circle',{cx:3.8,cy:4.1,r:1.5,fill:'#fff',opacity:.38},g);
+   }
+ });
+ $('tree-progress-text').textContent='Украшения: '+placed.length+' из 15';
+ $('tree-status').textContent=placed.length===15?'Ёлка полностью украшена! 🎉':selectedTreeItem?(selectedTreeItem.kind==='garland'?(garlandStart?'Отметь вторую точку':'Отметь первую точку гирлянды'):'Нажми на место ёлки'):'Выбери украшение справа';
+ $('tree-clear-selection').disabled=!selectedTreeItem;
 }
 function saveTreeDecorations(){myProfile.treeDecorations=treePlaced().slice(0,15);profileCache.set(me,myProfile);applyProfileAppearance();renderTree();socket.emit('profile-update',myProfile);}
 function openTree(){if(!me)return toast('Сначала войди в аккаунт.');selectedTreeItem=null;garlandStart=null;renderTree();treeModal.hidden=false;}
