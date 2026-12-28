@@ -589,11 +589,13 @@ function openProfileSettings() {
 
 function closeProfileSettings() { if (profileSettings) profileSettings.hidden = true; }
 
-async function getAttachmentUrl(key) {
+async function getAttachmentUrl(key, download = false) {
   const user = window.ScreenCallAuth?.currentUser();
   if (!user) throw new Error('Нужно войти в аккаунт.');
   const token = await user.getIdToken();
-  const response = await fetch('/api/files/url?key=' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + token } });
+  const params = new URLSearchParams({ key });
+  if (download) params.set('download', '1');
+  const response = await fetch('/api/files/url?' + params.toString(), { headers: { Authorization: 'Bearer ' + token } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Не удалось открыть файл.');
   return data.url;
@@ -605,17 +607,51 @@ function formatFileSize(bytes) {
   if (size >= 1024) return Math.round(size / 1024) + ' КБ';
   return size + ' Б';
 }
+function downloadAttachment(key, name) {
+  return getAttachmentUrl(key, true).then(url => {
+    const link = document.createElement('a');
+    link.href = url; link.download = name || 'file'; link.rel = 'noopener'; link.style.display = 'none';
+    document.body.append(link); link.click(); link.remove();
+  });
+}
+function openAttachmentImage(src, name, key) {
+  let viewer = document.getElementById('attachment-viewer');
+  if (!viewer) {
+    viewer = document.createElement('div');
+    viewer.id = 'attachment-viewer'; viewer.className = 'attachment-viewer';
+    viewer.innerHTML = '<div class="attachment-viewer-card" role="dialog" aria-modal="true" aria-label="Просмотр изображения"><button type="button" class="attachment-viewer-close" aria-label="Закрыть">×</button><img class="attachment-viewer-image" alt=""><div class="attachment-viewer-actions"><span class="attachment-viewer-name"></span><button type="button" class="primary attachment-viewer-download">⬇ Скачать</button></div></div>';
+    viewer.addEventListener('click', event => { if (event.target === viewer || event.target.closest('.attachment-viewer-close')) viewer.hidden = true; });
+    viewer.querySelector('.attachment-viewer-download').addEventListener('click', async () => {
+      const button = viewer.querySelector('.attachment-viewer-download'); button.disabled = true;
+      try { await downloadAttachment(viewer.dataset.key, viewer.dataset.name); }
+      catch (error) { toast(error.message || 'Не удалось скачать изображение.'); }
+      finally { button.disabled = false; }
+    });
+    document.body.append(viewer);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !viewer.hidden) viewer.hidden = true; });
+  }
+  viewer.dataset.key = key; viewer.dataset.name = name || 'image';
+  viewer.querySelector('.attachment-viewer-image').src = src;
+  viewer.querySelector('.attachment-viewer-image').alt = name || 'Изображение';
+  viewer.querySelector('.attachment-viewer-name').textContent = name || 'Изображение';
+  viewer.hidden = false;
+}
 function renderAttachment(item, attachment) {
   const wrap = document.createElement('div'); wrap.className = 'message-attachment';
-  const imageType = /^image\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
+  const imageType = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
   if (imageType) {
     const image = document.createElement('img'); image.className = 'message-attachment-image'; image.alt = attachment.name || 'Изображение'; image.loading = 'lazy';
-    image.addEventListener('click', () => { if (image.src) window.open(image.src, '_blank', 'noopener'); });
+    image.addEventListener('click', () => { if (image.src) openAttachmentImage(image.src, attachment.name, attachment.key); });
     wrap.append(image);
     getAttachmentUrl(attachment.key).then(url => { image.src = url; }).catch(() => { image.alt = 'Не удалось загрузить изображение'; });
   }
-  const link = document.createElement('a'); link.className = 'message-attachment-link'; link.href = '#'; link.textContent = '📎 ' + (attachment.name || 'Файл') + ' · ' + formatFileSize(attachment.size);
-  link.addEventListener('click', async event => { event.preventDefault(); try { window.open(await getAttachmentUrl(attachment.key), '_blank', 'noopener'); } catch (error) { toast(error.message); } });
+  const link = document.createElement('button'); link.type = 'button'; link.className = 'message-attachment-link'; link.textContent = '⬇ ' + (attachment.name || 'Файл') + ' · ' + formatFileSize(attachment.size);
+  link.addEventListener('click', async () => {
+    link.disabled = true;
+    try { await downloadAttachment(attachment.key, attachment.name); }
+    catch (error) { toast(error.message || 'Не удалось скачать файл.'); }
+    finally { link.disabled = false; }
+  });
   wrap.append(link); item.append(wrap);
 }
 
