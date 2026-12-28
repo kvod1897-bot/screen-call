@@ -115,21 +115,21 @@ const adventGrid = $('advent-grid');
 const adventStatus = $('advent-status');
 const ADVENT_START_LOCAL = '2026-12-27';
 const ADVENT_REWARDS = [
-  { id:'winter_avatar_santa',type:'avatar',value:'🎅',title:'Санта',icon:'🎅' },
-  { id:'winter_bg_snow',type:'background',value:'winter_snow',title:'Снежное сияние',icon:'❄️' },
-  { id:'winter_frame_ice',type:'frame',value:'winter_ice',title:'Ледяная рамка',icon:'💎' },
-  { id:'winter_avatar_deer',type:'avatar',value:'🦌',title:'Северный олень',icon:'🦌' },
-  { id:'winter_bg_aurora',type:'background',value:'winter_aurora',title:'Северное сияние',icon:'🌌' },
-  { id:'winter_frame_snow',type:'frame',value:'winter_snow',title:'Снежная рамка',icon:'❄️' },
-  { id:'winter_avatar_snowman',type:'avatar',value:'☃️',title:'Снеговик',icon:'☃️' },
-  { id:'winter_bg_night',type:'background',value:'winter_night',title:'Новогодняя ночь',icon:'🌙' },
-  { id:'winter_frame_crystal',type:'frame',value:'winter_crystal',title:'Кристальная рамка',icon:'🔷' },
-  { id:'winter_avatar_tree',type:'avatar',value:'🎄',title:'Ёлочка',icon:'🎄' },
-  { id:'winter_bg_gold',type:'background',value:'winter_gold',title:'Золотой праздник',icon:'✨' },
-  { id:'winter_frame_candy',type:'frame',value:'winter_candy',title:'Карамельная рамка',icon:'🍬' },
-  { id:'winter_avatar_penguin',type:'avatar',value:'🐧',title:'Пингвин',icon:'🐧' },
-  { id:'winter_bg_frost',type:'background',value:'winter_frost',title:'Морозный узор',icon:'🧊' },
-  { id:'winter_frame_crown',type:'frame',value:'winter_crown',title:'Корона Нового года',icon:'👑' }
+  { id:'winter_avatar_santa',type:'avatar',value:'🎅',title:'Санта',icon:'🎅',treeItem:{id:'tree_1',kind:'bauble',emoji:'🎅',color:'#e74b4b'}},
+  { id:'winter_bg_snow',type:'background',value:'winter_snow',title:'Снежное сияние',icon:'❄️',treeItem:{id:'tree_2',kind:'bauble',emoji:'🔵',color:'#6ecbff'}},
+  { id:'winter_frame_ice',type:'frame',value:'winter_ice',title:'Ледяная рамка',icon:'💎',treeItem:{id:'tree_3',kind:'bauble',emoji:'🟡',color:'#ffd166'}},
+  { id:'winter_avatar_deer',type:'avatar',value:'🦌',title:'Северный олень',icon:'🦌',treeItem:{id:'tree_4',kind:'bauble',emoji:'🦌',color:'#b87946'}},
+  { id:'winter_bg_aurora',type:'background',value:'winter_aurora',title:'Северное сияние',icon:'🌌',treeItem:{id:'tree_5',kind:'bauble',emoji:'🟢',color:'#56d69a'}},
+  { id:'winter_frame_snow',type:'frame',value:'winter_snow',title:'Снежная рамка',icon:'❄️',treeItem:{id:'tree_6',kind:'bauble',emoji:'🟣',color:'#bd83ff'}},
+  { id:'winter_avatar_snowman',type:'avatar',value:'☃️',title:'Снеговик',icon:'☃️',treeItem:{id:'tree_7',kind:'bauble',emoji:'⚪',color:'#e9f4ff'}},
+  { id:'winter_bg_night',type:'background',value:'winter_night',title:'Новогодняя ночь',icon:'🌙',treeItem:{id:'tree_8',kind:'bauble',emoji:'🟠',color:'#ff9f43'}},
+  { id:'winter_frame_crystal',type:'frame',value:'winter_crystal',title:'Кристальная рамка',icon:'🔷',treeItem:{id:'tree_9',kind:'garland',emoji:'〰️',color:'#ffd166'}},
+  { id:'winter_avatar_tree',type:'avatar',value:'🎄',title:'Ёлочка',icon:'🎄',treeItem:{id:'tree_10',kind:'bauble',emoji:'🔴',color:'#ef5555'}},
+  { id:'winter_bg_gold',type:'background',value:'winter_gold',title:'Золотой праздник',icon:'✨',treeItem:{id:'tree_11',kind:'garland',emoji:'〰️',color:'#7be0bb'}},
+  { id:'winter_frame_candy',type:'frame',value:'winter_candy',title:'Карамельная рамка',icon:'🍬',treeItem:{id:'tree_12',kind:'bauble',emoji:'🔵',color:'#68bfff'}},
+  { id:'winter_avatar_penguin',type:'avatar',value:'🐧',title:'Пингвин',icon:'🐧',treeItem:{id:'tree_13',kind:'bauble',emoji:'🟡',color:'#ffdb69'}},
+  { id:'winter_bg_frost',type:'background',value:'winter_frost',title:'Морозный узор',icon:'🧊',treeItem:{id:'tree_14',kind:'garland',emoji:'〰️',color:'#e9f4ff'}},
+  { id:'winter_frame_crown',type:'frame',value:'winter_crown',title:'Корона Нового года',icon:'👑',treeItem:{id:'tree_15',kind:'bauble',emoji:'💜',color:'#bd83ff'}}
 ];
 function adventDateKey() {
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -157,7 +157,7 @@ function renderAdventCalendar() {
     button.type='button';
     button.className='advent-day'+(isToday?' today':'')+(claimed?' claimed':'');
     const rewardType=reward.type==='avatar'?'Эксклюзивный аватар':reward.type==='background'?'Эксклюзивный фон профиля':'Эксклюзивная рамка профиля';
-    button.dataset.tooltip=rewardType+': '+reward.title;
+    button.dataset.tooltip=rewardType+': '+reward.title+' + украшение ёлки';
     button.title=rewardType+': '+reward.title;
     button.disabled=!isToday||claimed;
     const lock=document.createElement('span');lock.className='advent-lock';lock.textContent=claimed?'✓':future?'🔒':expired?'·':'✦';
@@ -174,6 +174,30 @@ function renderAdventCalendar() {
 }
 function openAdventCalendar(){if(!me)return toast('Сначала войди в аккаунт.');renderAdventCalendar();adventModal.hidden=false;}
 function closeAdventCalendar(){if(adventModal)adventModal.hidden=true;}
+const treeModal=$('tree-modal'),treeCanvas=$('tree-canvas'),treeInventory=$('tree-inventory'),treeGarlands=$('tree-garlands'),treeOrnaments=$('tree-ornaments');
+let selectedTreeItem=null,garlandStart=null,dragTreeItem=null;
+function ownedTreeItems(){const unlocked=new Set(myProfile.adventUnlocked||[]);return ADVENT_REWARDS.filter(r=>unlocked.has(r.id)&&r.treeItem).map(r=>r.treeItem);}
+function treePoint(e){const p=treeCanvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(treeCanvas.getScreenCTM().inverse());}
+function pointOnTree(p){return p.y>=55&&p.y<=435&&Math.abs(p.x-200)<=14+(p.y-55)*.34;}
+function treePlaced(){return myProfile.treeDecorations||[];}
+function renderTree(){
+ if(!treeCanvas)return;const items=ownedTreeItems(),placed=treePlaced(),used=new Set(placed.map(x=>x.id));treeInventory.replaceChildren();
+ items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='tree-item-choice'+(selectedTreeItem?.id===item.id?' selected':'')+(used.has(item.id)?' used':'');b.disabled=used.has(item.id);b.innerHTML='<span>'+item.emoji+'</span><small>'+(item.kind==='garland'?'Гирлянда':'Игрушка')+'</small>';b.addEventListener('click',()=>{selectedTreeItem=item;garlandStart=null;renderTree();});treeInventory.append(b);});
+ treeGarlands.replaceChildren();treeOrnaments.replaceChildren();
+ placed.forEach(item=>{const meta=items.find(x=>x.id===item.id);if(!meta)return;
+ if(meta.kind==='garland'){const mx=(item.x+item.x2)/2,my=(item.y+item.y2)/2+Math.min(42,Math.abs(item.x2-item.x)*.18+18);const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M '+item.x+' '+item.y+' Q '+mx+' '+my+' '+item.x2+' '+item.y2);path.setAttribute('stroke',meta.color);path.setAttribute('stroke-width','7');path.setAttribute('stroke-linecap','round');path.setAttribute('fill','none');path.setAttribute('filter','url(#treeGlow)');treeGarlands.append(path);const bulbs=document.createElementNS('http://www.w3.org/2000/svg','text');bulbs.textContent='✦  ✦  ✦  ✦  ✦';bulbs.setAttribute('x',mx-35);bulbs.setAttribute('y',my-1);bulbs.setAttribute('font-size','12');bulbs.setAttribute('fill','#fff2a6');bulbs.setAttribute('pointer-events','none');treeGarlands.append(bulbs);}
+ else{const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.textContent=meta.emoji;t.setAttribute('x',item.x);t.setAttribute('y',item.y);t.setAttribute('font-size','27');t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','middle');t.setAttribute('filter','url(#treeGlow)');t.dataset.treeId=item.id;t.style.cursor='grab';treeOrnaments.append(t);}
+ });
+ $('tree-progress-text').textContent='Украшения: '+placed.length+' из 15';$('tree-status').textContent=placed.length===15?'Ёлка полностью украшена! 🎉':selectedTreeItem?(selectedTreeItem.kind==='garland'?(garlandStart?'Отметь вторую точку':'Отметь первую точку гирлянды'):'Нажми на место ёлки'):'Выбери украшение справа';$('tree-clear-selection').disabled=!selectedTreeItem;
+}
+function saveTreeDecorations(){myProfile.treeDecorations=treePlaced().slice(0,15);profileCache.set(me,myProfile);applyProfileAppearance();renderTree();socket.emit('profile-update',myProfile);}
+function openTree(){if(!me)return toast('Сначала войди в аккаунт.');selectedTreeItem=null;garlandStart=null;renderTree();treeModal.hidden=false;}
+function closeTree(){treeModal.hidden=true;selectedTreeItem=null;garlandStart=null;}
+treeCanvas?.addEventListener('click',e=>{if(!selectedTreeItem||dragTreeItem)return;const p=treePoint(e);if(!pointOnTree(p)){toast('Украшения можно размещать только на ёлке.');return;}if(selectedTreeItem.kind==='garland'){if(!garlandStart){garlandStart=p;$('tree-status').textContent='Теперь нажми на вторую точку.';return;}myProfile.treeDecorations=[...treePlaced(),{id:selectedTreeItem.id,x:garlandStart.x,y:garlandStart.y,x2:p.x,y2:p.y}];}else myProfile.treeDecorations=[...treePlaced(),{id:selectedTreeItem.id,x:p.x,y:p.y}];selectedTreeItem=null;garlandStart=null;saveTreeDecorations();});
+treeCanvas?.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-tree-id]');if(!t)return;const item=treePlaced().find(x=>x.id===t.dataset.treeId);if(!item||item.x2!=null)return;dragTreeItem=item.id;treeCanvas.setPointerCapture(e.pointerId);e.preventDefault();});
+treeCanvas?.addEventListener('pointermove',e=>{if(!dragTreeItem)return;const p=treePoint(e);if(!pointOnTree(p))return;myProfile.treeDecorations=treePlaced().map(x=>x.id===dragTreeItem?{...x,x:p.x,y:p.y}:x);renderTree();});
+treeCanvas?.addEventListener('pointerup',()=>{if(dragTreeItem){dragTreeItem=null;saveTreeDecorations();}});
+$('tree-open')?.addEventListener('click',openTree);$('tree-close')?.addEventListener('click',closeTree);$('tree-clear-selection')?.addEventListener('click',()=>{selectedTreeItem=null;garlandStart=null;renderTree();});treeModal?.addEventListener('click',e=>{if(e.target===treeModal)closeTree();});
 function refreshAdventCosmetics(){
   const unlocked=new Set(myProfile.adventUnlocked||[]);
   avatarChoices.querySelectorAll('[data-advent-item]').forEach(node=>node.remove());
@@ -523,6 +547,10 @@ function setProfileBackground(element, background) {
 }
 
 function applyProfileAppearance() {
+  const palette=(myProfile.treeDecorations||[]).map(d=>ADVENT_REWARDS.find(r=>r.treeItem?.id===d.id)?.treeItem).filter(Boolean);
+  const counts=new Map();palette.forEach(x=>counts.set(x.color,(counts.get(x.color)||0)+1));
+  const accent=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||'#6b9cff';
+  document.body.style.setProperty('--tree-accent',accent);document.body.style.setProperty('--tree-accent-soft',accent+'55');document.body.dataset.treeTheme=palette.length?'on':'off';
   document.body.dataset.bubbles = myProfile.bubbles || 'dark';
   document.body.dataset.theme = myProfile.appTheme === 'light' ? 'light' : 'dark';
   if (myProfile.appBackground && myProfile.appBackground.startsWith('data:image/')) {
@@ -1713,7 +1741,7 @@ socket.on('chat-history', ({ peer, messages }) => {
 });
 socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
 socket.on('friend-profile-updated', ({ nickname, profile }) => { if (!nickname || !profile) return; profileCache.set(nickname, profile); if (workspaceMode === 'dm' && activeFriend === nickname) renderWorkspaceMessages(); });
-socket.on('profile-updated', profile => { if (!profile) return; myProfile = profile; profileCache.set(me, profile); applyProfileAppearance(); renderWorkspaceMessages(); toast('Оформление профиля сохранено'); });
+socket.on('profile-updated', profile => { if (!profile) return; myProfile = profile; profileCache.set(me, profile); applyProfileAppearance(); renderWorkspaceMessages(); renderTree(); toast('Оформление профиля сохранено'); });
 socket.on('advent-claimed', ({day,reward,profile}) => {
   if(profile)myProfile=profile;
   profileCache.set(me,myProfile);
@@ -1975,6 +2003,7 @@ socket.on('registered', ({ nickname, friends: list, profile, callRestored, frien
   for (const friend of friends) if (friend.profile) profileCache.set(friend.name, friend.profile);
   myProfile = profile || myProfile;
   refreshAdventCosmetics();
+  renderTree();
   profileCache.set(me, myProfile);
   applyProfileAppearance();
   workspaceMe.textContent = me;
@@ -2427,6 +2456,7 @@ if ($('call-stage-slot') && $('call-controls-slot')) {
 }
 $('advent-open')?.addEventListener('click',openAdventCalendar);
 $('advent-close')?.addEventListener('click',closeAdventCalendar);
+$('tree-open')?.addEventListener('click',openTree);
 adventModal?.addEventListener('click',event=>{if(event.target===adventModal)closeAdventCalendar();});
 profileSettingsClose?.addEventListener('click', closeProfileSettings);
 profileSettingsCancel?.addEventListener('click', closeProfileSettings);
