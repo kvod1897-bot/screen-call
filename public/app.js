@@ -267,6 +267,46 @@ createSnowfall();
 
 const profileCache = new Map();
 
+const friendProfileModal = $('friend-profile-modal');
+const friendProfileCover = $('friend-profile-cover');
+const friendProfileAvatar = $('friend-profile-avatar');
+const friendProfileName = $('friend-profile-name');
+const friendProfileStatus = $('friend-profile-status');
+const friendProfileFriends = $('friend-profile-friends');
+let openedFriendProfile = '';
+function showFriendProfile(nickname) {
+  if (!nickname) return;
+  openedFriendProfile = nickname;
+  const cached = profileCache.get(nickname) || { avatar:'🙂', background:'midnight', frame:'none' };
+  friendProfileName.textContent = nickname;
+  friendProfileStatus.textContent = 'Профиль пользователя';
+  setProfileBackground(friendProfileCover, cached.background || 'midnight');
+  setAvatarElement(friendProfileAvatar, cached.avatar, cached.frame || 'none');
+  friendProfileFriends.innerHTML = '<p class="hint">Загружаем друзей…</p>';
+  friendProfileModal.hidden = false;
+  socket.emit('get-friend-profile', nickname);
+}
+$('friend-profile-close')?.addEventListener('click', () => { friendProfileModal.hidden = true; });
+friendProfileModal?.addEventListener('click', e => { if (e.target === friendProfileModal) friendProfileModal.hidden = true; });
+socket.on('friend-profile-data', data => {
+  if (!data || data.nickname !== openedFriendProfile) return;
+  if (data.profile) {
+    profileCache.set(data.nickname, data.profile);
+    setProfileBackground(friendProfileCover, data.profile.background || 'midnight');
+    setAvatarElement(friendProfileAvatar, data.profile.avatar, data.profile.frame || 'none');
+  }
+  friendProfileFriends.replaceChildren();
+  const list = Array.isArray(data.friends) ? data.friends : [];
+  if (!list.length) { const empty=document.createElement('p'); empty.className='hint'; empty.textContent='Пока нет друзей.'; friendProfileFriends.append(empty); return; }
+  for (const f of list) {
+    const row=document.createElement('div'); row.className='friend-profile-friend';
+    const avatar=document.createElement('span'); avatar.className='avatar-badge'; setAvatarElement(avatar,f.profile?.avatar || '🙂',f.profile?.frame || 'none');
+    const name=document.createElement('span'); name.textContent=f.name;
+    row.append(avatar,name); friendProfileFriends.append(row);
+  }
+});
+
+
 /* Диалоговые окна внутри приложения — работают и в браузере, и в Electron. */
 const actionDialog = $('action-dialog');
 const actionDialogForm = $('action-dialog-form');
@@ -731,13 +771,14 @@ function renderWorkspaceMessages() {
   for (const message of workspaceMessagesData) {
     const profile = message.from === me ? myProfile : (profileCache.get(message.from) || { avatar: '🙂', frame: 'none' });
     const row = document.createElement('div'); row.className = 'message-row' + (message.from === me ? ' mine' : '');
-    const avatar = document.createElement('span'); avatar.className = 'message-avatar'; setAvatarElement(avatar, profile.avatar, profile.frame || 'none');
+    const avatar = document.createElement('button'); avatar.type='button'; avatar.className = 'message-avatar message-profile-trigger'; setAvatarElement(avatar, profile.avatar, profile.frame || 'none'); avatar.title='Открыть профиль '+message.from; avatar.addEventListener('click',()=>showFriendProfile(message.from));
     const item = document.createElement('div'); item.className = 'workspace-message';
+    const sender = document.createElement('button'); sender.type='button'; sender.className='message-sender-strip'; setProfileBackground(sender,profile.background || 'midnight');
+    const senderName=document.createElement('strong'); senderName.textContent=message.from; const time=document.createElement('small'); time.textContent=formatMessageTime(message.at); sender.append(senderName,time); sender.addEventListener('click',()=>showFriendProfile(message.from)); item.append(sender);
     const body = document.createElement('span'); body.textContent = message.text || '';
     if (message.text) item.append(body);
     if (message.attachment) renderAttachment(item, message.attachment);
-    const meta = document.createElement('small'); meta.textContent = `${message.from} · ${formatMessageTime(message.at)}`;
-    item.append(meta); row.append(avatar, item); workspaceMessages.append(row);
+    row.append(avatar, item); workspaceMessages.append(row);
   }
   workspaceMessages.scrollTop = workspaceMessages.scrollHeight;
 }
@@ -748,9 +789,12 @@ function renderWorkspaceNav() {
   const friendHeader = document.createElement('div'); friendHeader.className='channel-section'; friendHeader.textContent='ДРУЗЬЯ'; channelListEl.append(friendHeader);
   for (const friend of friends) {
     const b=document.createElement('button'); b.className='channel-item'+(workspaceMode==='dm'&&activeFriend===friend.name?' active':'');
-    const icon=document.createElement('span'); icon.className='channel-symbol'; icon.textContent='@';
-    const label=document.createElement('span'); label.textContent=friend.name+(friend.online?' · онлайн':'');
-    b.append(icon,label); b.onclick=()=>openChat(friend.name); channelListEl.append(b);
+    const icon=document.createElement('span'); icon.className='channel-symbol friend-nav-avatar'; setAvatarElement(icon,friend.profile?.avatar || '🙂',friend.profile?.frame || 'none');
+    const label=document.createElement('span'); label.className='friend-nav-name'; label.textContent=friend.name+(friend.online?' · онлайн':'');
+    const bg=document.createElement('span'); bg.className='friend-nav-background'; setProfileBackground(bg,friend.profile?.background || 'midnight');
+    b.append(icon,bg,label); b.onclick=()=>openChat(friend.name); b.title='Открыть чат с '+friend.name+' · нажми на аватар для профиля';
+    icon.addEventListener('click',e=>{e.stopPropagation();showFriendProfile(friend.name);});
+    channelListEl.append(b);
   }
   const groupHeader=document.createElement('div'); groupHeader.className='channel-section'; groupHeader.textContent='ГРУППЫ'; channelListEl.append(groupHeader);
   for (const group of groups) {
@@ -1777,6 +1821,7 @@ socket.on('chat-history', ({ peer, messages }) => {
 });
 socket.on('groups-list', list => { groups=Array.isArray(list)?list:[];renderWorkspaceNav(); });
 socket.on('friend-profile-updated', ({ nickname, profile }) => { if (!nickname || !profile) return; profileCache.set(nickname, profile); if (workspaceMode === 'dm' && activeFriend === nickname) renderWorkspaceMessages(); });
+socket.on('friend-profile-data', data => { if (data?.nickname && data.profile) profileCache.set(data.nickname,data.profile); });
 socket.on('profile-updated', profile => { if (!profile) return; myProfile = profile; profileCache.set(me, profile); applyProfileAppearance(); renderWorkspaceMessages(); renderTree(); toast('Оформление профиля сохранено'); });
 socket.on('advent-claimed', ({day,reward,profile}) => {
   if(profile)myProfile=profile;
