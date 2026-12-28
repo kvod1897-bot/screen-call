@@ -1061,6 +1061,7 @@ io.on('connection', (socket) => {
     if (!nick) return;
     const user = registry.get(nick);
     const incoming = sanitizeProfile(rawProfile);
+    if (incoming.background === 'winter_tree_hat' && user.profile.treeGrandReward !== true) incoming.background = user.profile.background || 'midnight';
     const unlocked = new Set(user.profile.adventUnlocked || []);
     for (const [type, field, fallback] of [['avatar','avatar','🙂'],['background','background','midnight'],['frame','frame','none']]) {
       const exclusive = ADVENT_REWARDS.find(reward => reward.type === type && reward.value === incoming[field]);
