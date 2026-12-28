@@ -184,6 +184,16 @@
     </form>
   </div>
 
+  <div id="friend-profile-modal" class="overlay friend-profile-overlay" hidden>
+    <section class="card friend-profile-card" role="dialog" aria-modal="true" aria-labelledby="friend-profile-name">
+      <button id="friend-profile-close" class="ghost mini friend-profile-close" type="button" aria-label="Закрыть">✕</button>
+      <div id="friend-profile-cover" class="friend-profile-cover profile-bg-midnight">
+        <div class="friend-profile-identity"><span id="friend-profile-avatar" class="avatar-badge">🙂</span><div><h2 id="friend-profile-name">Профиль</h2><small id="friend-profile-status">Пользователь Screen Call</small></div></div>
+      </div>
+      <div class="friend-profile-content"><h3>Друзья</h3><div id="friend-profile-friends" class="friend-profile-friends"><p class="hint">Загружаем друзей…</p></div></div>
+    </section>
+  </div>
+
   <div id="friend-center-modal" class="overlay" hidden>
     <section class="card friend-center-card" role="dialog" aria-modal="true" aria-labelledby="friend-center-title">
       <div class="profile-settings-heading"><h1 id="friend-center-title">Друзья</h1><button id="friend-center-close" class="ghost mini" type="button" aria-label="Закрыть">✕</button></div>
