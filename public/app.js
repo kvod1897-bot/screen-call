@@ -638,7 +638,7 @@ function openAttachmentImage(src, name, key) {
 }
 function renderAttachment(item, attachment) {
   const wrap = document.createElement('div'); wrap.className = 'message-attachment';
-  const imageType = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
+  const imageType = /^image\/(png|jpeg|gif|webp|avif)$/i.test(String(attachment.type || ''));
   if (imageType) {
     const image = document.createElement('img'); image.className = 'message-attachment-image'; image.alt = attachment.name || 'Изображение'; image.loading = 'lazy';
     image.addEventListener('click', () => { if (image.src) openAttachmentImage(image.src, attachment.name, attachment.key); });
