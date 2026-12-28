@@ -790,7 +790,7 @@ function renderWorkspaceNav() {
   const friendHeader = document.createElement('div'); friendHeader.className='channel-section'; friendHeader.textContent='ДРУЗЬЯ'; channelListEl.append(friendHeader);
   for (const friend of friends) {
     const b=document.createElement('button'); b.className='channel-item'+(workspaceMode==='dm'&&activeFriend===friend.name?' active':'');
-    const icon=document.createElement('span'); icon.className='channel-symbol friend-nav-avatar'; setAvatarElement(icon,friend.profile?.avatar || '🙂',friend.profile?.frame || 'none');
+    const icon=document.createElement('span'); icon.className='channel-symbol'; setAvatarElement(icon,friend.profile?.avatar || '🙂',friend.profile?.frame || 'none'); icon.classList.add('friend-nav-avatar');
     const label=document.createElement('span'); label.className='friend-nav-name'; label.textContent=friend.name+(friend.online?' · онлайн':'');
     const bg=document.createElement('span'); bg.className='friend-nav-background'; setProfileBackground(bg,friend.profile?.background || 'midnight');
     b.append(icon,bg,label); b.onclick=()=>openChat(friend.name); b.title='Открыть чат с '+friend.name+' · нажми на аватар для профиля';
